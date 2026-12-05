@@ -134,6 +134,7 @@ mac-setup/
 │   ├── bin/              # → ~/.local/bin/  (scripts: commit, pr, FlashSpace helpers…)
 │   ├── raycast/          # Raycast config export (*.rayconfig)
 │   ├── obsidian/         # Theme + plugins (copied, not symlinked)
+│   ├── msga/             # msga prefs: e-ink theme, font (merged by `make msga`)
 │   └── sublime-text/     # → ~/Library/.../Sublime Text/
 │
 ├── apps/eye-break/       # EyeBreak: menu-bar app for eye breaks (`make eye-break`)

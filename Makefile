@@ -4,13 +4,13 @@ OBSIDIAN_VAULT := $(HOME)/Library/Mobile Documents/iCloud~md~obsidian/Documents/
 
 UHK_AGENT_DIR := $(HOME)/Library/Application Support/uhk-agent
 
-.PHONY: all install update link brew fuji-webcam open-pdf-studio npm-global mas macos node raycast backup restore-ssh flashspace sketchybar disable-sketchybar obsidian ollama pwa-helium uhk-backup wezterm trackers eye-break \
+.PHONY: all install update link brew fuji-webcam open-pdf-studio npm-global mas macos node raycast backup restore-ssh flashspace sketchybar disable-sketchybar obsidian ollama pwa-helium uhk-backup wezterm trackers eye-break msga \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
 all: install
 
 # Full setup for a new machine
-install: brew fuji-webcam open-pdf-studio node npm-global link flashspace disable-sketchybar obsidian macos raycast mas ollama pwa-helium wezterm trackers eye-break
+install: brew fuji-webcam open-pdf-studio node npm-global link flashspace disable-sketchybar obsidian macos raycast mas ollama pwa-helium wezterm trackers eye-break msga
 	@echo "==> Setup complete!"
 
 # Fast update for daily use
@@ -265,6 +265,11 @@ eye-break:
 	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.eye-break.plist 2>/dev/null || true
 	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.eye-break.plist
 	@echo "  EyeBreak running (eye icon in the menu bar)."
+
+# Apply the tracked msga preferences (e-ink custom theme, font size, animations).
+# Merged into msga's settings.json; quit msga first.
+msga:
+	@bash ./msga-settings.sh
 
 # Install Helium PWAs — native Helium web apps (Google Chat, Google Meet).
 # Their links open inside Helium instead of the default browser (unlike Chrome PWAs,

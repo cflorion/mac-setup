@@ -1,0 +1,21 @@
+{
+  "paletteLight": 4,
+  "customTheme": {
+    "primary": "#ffffff",
+    "highlight1": "#ffd400",
+    "highlight2": "#008a00",
+    "important": "#d40000",
+    "brightness": 6,
+    "sidebarInverted": true,
+    "gradient": false,
+    "pins": {
+      "itemHover": "#ffffff",
+      "itemSelText": "#000000",
+      "itemText": "#000000",
+      "titleBarBg": "#ffffff",
+      "titleBarText": "#000000"
+    }
+  },
+  "fontSize": 2,
+  "animateEmoji": false
+}
