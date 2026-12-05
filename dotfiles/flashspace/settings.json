@@ -13,7 +13,7 @@
   "enableSwipeGestures": false,
   "enableWorkspaceSwitcher": true,
   "enableWorkspaceTransitions": false,
-  "floatingApps": [],
+  "floatingApps": [{ "name": "EyeBreak", "bundleIdentifier": "io.github.cflorion.eyebreak" }],
   "keepUnassignedAppsOnSwitch": false,
   "loopWorkspaces": true,
   "loopWorkspacesOnAllDisplays": false,

@@ -19,8 +19,30 @@ enum Settings {
 
 // MARK: - Break overlay
 
-/// Borderless windows cannot become key by default; this one must, to catch Esc.
-final class OverlayWindow: NSWindow {
+/// The overlay is a non-activating panel: it takes keyboard focus (for Esc) without
+/// activating EyeBreak. Activating an app makes window managers like FlashSpace react
+/// (switch or hide workspaces), which could hide the overlay or send it behind apps.
+final class OverlayWindow: NSPanel {
+    static func covering(_ screen: NSScreen) -> OverlayWindow {
+        let w = OverlayWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
+                              backing: .buffered, defer: false)
+        w.configure(for: screen)
+        return w
+    }
+
+    private func configure(for screen: NSScreen) {
+        // Shielding level sits above every app window, full-screen apps included.
+        level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        backgroundColor = NSColor.black.withAlphaComponent(0.92)
+        isOpaque = false
+        hasShadow = false
+        hidesOnDeactivate = false
+        canHide = false              // survives "hide others" and app hiding
+        isReleasedWhenClosed = false
+        becomesKeyOnlyIfNeeded = false
+        setFrame(screen.frame, display: true)
+    }
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
 }
@@ -28,14 +50,16 @@ final class OverlayWindow: NSWindow {
 final class OverlayView: NSView {
     var onEscape: (() -> Void)?
     override var acceptsFirstResponder: Bool { true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 53 { onEscape?() } else { super.keyDown(with: event) }
+        if event.keyCode == 53 { onEscape?() }  // swallow every other key during the break
     }
 }
 
 final class BreakOverlay {
-    private var windows: [NSWindow] = []
+    private var windows: [OverlayWindow] = []
     private var countdownLabels: [NSTextField] = []
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var timer: Timer?
     private var remaining = 0
     private let onFinish: (_ completed: Bool, _ snoozeMinutes: Int?) -> Void
@@ -46,16 +70,31 @@ final class BreakOverlay {
     }
 
     func show() {
-        for screen in NSScreen.screens {
-            let window = OverlayWindow(contentRect: screen.frame, styleMask: .borderless,
-                                       backing: .buffered, defer: false)
-            window.level = .screenSaver
-            window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-            window.backgroundColor = NSColor.black.withAlphaComponent(0.92)
-            window.isOpaque = false
-            window.isReleasedWhenClosed = false
-            window.setFrame(screen.frame, display: true)
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        buildWindows()
 
+        // Screens plugged/unplugged (e.g. the Paperlike): cover the new layout.
+        observe(NotificationCenter.default, NSApplication.didChangeScreenParametersNotification) { $0.buildWindows() }
+        // Something hid us or switched Space/workspace: come straight back on top.
+        observe(NotificationCenter.default, NSApplication.didHideNotification) { $0.bringToFront() }
+        observe(NSWorkspace.shared.notificationCenter, NSWorkspace.activeSpaceDidChangeNotification) { $0.bringToFront() }
+        observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didActivateApplicationNotification) { $0.bringToFront() }
+    }
+
+    private func observe(_ center: NotificationCenter, _ name: Notification.Name, _ handler: @escaping (BreakOverlay) -> Void) {
+        let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            if let self { handler(self) }
+        }
+        observers.append((center, token))
+    }
+
+    private func buildWindows() {
+        windows.forEach { $0.orderOut(nil) }
+        windows.removeAll()
+        countdownLabels.removeAll()
+
+        for screen in NSScreen.screens {
+            let window = OverlayWindow.covering(screen)
             let view = OverlayView(frame: NSRect(origin: .zero, size: screen.frame.size))
             view.onEscape = { [weak self] in self?.finish(completed: false, snooze: nil) }
             window.contentView = view
@@ -80,16 +119,29 @@ final class BreakOverlay {
                 stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
                 stack.centerYAnchor.constraint(equalTo: view.centerYAnchor),
             ])
-
-            window.orderFrontRegardless()
             windows.append(window)
         }
-        NSApp.activate(ignoringOtherApps: true)
-        if let first = windows.first {
-            first.makeKeyAndOrderFront(nil)
-            first.makeFirstResponder(first.contentView)
+        bringToFront()
+    }
+
+    /// Re-asserted every second, not only at start: another app may have been
+    /// fronted, the Space switched, or EyeBreak hidden since.
+    private func bringToFront() {
+        guard timer != nil else { return }
+        if NSApp.isHidden { NSApp.unhide(nil) }
+        // Screen under the mouse first, so typing/Esc lands where the user is looking.
+        let mouse = NSEvent.mouseLocation
+        let ordered = windows.filter { $0.frame.contains(mouse) } + windows.filter { !$0.frame.contains(mouse) }
+        for window in ordered.reversed() {
+            if window.frame.size != window.screen?.frame.size, let screen = window.screen {
+                window.setFrame(screen.frame, display: true)
+            }
+            window.orderFrontRegardless()
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
+        if let target = ordered.first, !target.isKeyWindow {
+            target.makeKey()
+            target.makeFirstResponder(target.contentView)
+        }
     }
 
     private func tick() {
@@ -100,6 +152,7 @@ final class BreakOverlay {
             return
         }
         countdownLabels.forEach { $0.stringValue = format(remaining) }
+        bringToFront()
     }
 
     @objc private func skipPressed() { finish(completed: false, snooze: nil) }
@@ -109,6 +162,8 @@ final class BreakOverlay {
         guard timer != nil else { return }
         timer?.invalidate()
         timer = nil
+        observers.forEach { $0.0.removeObserver($0.1) }
+        observers.removeAll()
         windows.forEach { $0.orderOut(nil) }
         windows.removeAll()
         onFinish(completed, snooze)
