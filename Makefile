@@ -1,8 +1,5 @@
 DOTFILES_DIR := $(shell pwd)/dotfiles
 CONFIG_DIR := $(HOME)/.config
-OBSIDIAN_VAULT := $(HOME)/Library/Mobile Documents/iCloud~md~obsidian/Documents/Travail/.obsidian
-
-UHK_AGENT_DIR := $(HOME)/Library/Application Support/uhk-agent
 
 # This Mac's role, read from a local file written by bootstrap.sh or `make role`:
 #   desktop  the M1 Max at home: also runs the home-only jobs below
@@ -13,18 +10,17 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := brew fuji-webcam open-pdf-studio node npm-global link flashspace disable-sketchybar obsidian macos raycast pwa-helium wezterm eye-break msga
-UPDATE_STEPS := brew node link flashspace macos disable-sketchybar
-# Home-only: one Somneo and one daily tracker visit are enough, and the Ollama
-# model weighs about 15 GB.
-DESKTOP_STEPS := ollama trackers somneo-sleep-sync
+INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga
+UPDATE_STEPS := brew node link skhd macos
+# Home-only: one Somneo and one daily tracker visit are enough.
+DESKTOP_STEPS := trackers somneo-sleep-sync
 
 ifeq ($(ROLE),desktop)
 INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift role link brew fuji-webcam open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import flashspace sketchybar disable-sketchybar obsidian ollama pwa-helium uhk-backup wezterm trackers eye-break msga somneo-sleep-sync \
+.PHONY: all install update sync drift role link brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
 all: install
@@ -60,16 +56,6 @@ role:
 brew:
 	@echo "==> Installing from Brewfile..."
 	@brew bundle --file Brewfile
-
-# Install FUJIFILM X Webcam — no Homebrew cask exists, so the .pkg is bundled
-# in installers/. Needs sudo; restart afterwards to load the camera plugin.
-fuji-webcam:
-	@if [ -d "/Applications/FUJIFILM X Webcam 2.app" ]; then \
-		echo "==> FUJIFILM X Webcam already installed, skipping"; \
-	else \
-		echo "==> Installing FUJIFILM X Webcam (needs sudo; restart afterwards)..."; \
-		sudo installer -pkg installers/XWebcamIns220.pkg -target /; \
-	fi
 
 # Install Open PDF Studio — no Homebrew cask; downloads the latest DMG from GitHub
 # releases through the public API (no gh sign-in needed on a fresh Mac).
@@ -136,33 +122,11 @@ raycast:
 	@echo "==> Configuring Raycast..."
 	@bash ./raycast.sh
 
-# FlashSpace owns the virtual workspaces and their global shortcuts. Its
-# integration script fills the focused window through macOS Accessibility,
-# without tiling windows or creating native macOS Spaces. skhd retains the few
-# non-workspace shortcuts that launch Raycast commands and focus/open Yazi.
-flashspace: link
-	@echo "==> Configuring FlashSpace app workspaces..."
-	@if command -v aerospace >/dev/null 2>&1; then aerospace enable off 2>/dev/null || true; fi
-	@osascript -e 'tell application "AeroSpace" to quit' >/dev/null 2>&1 || true
+# skhd runs the few global shortcuts of dotfiles/skhd/skhdrc (Raycast GitHub
+# commands, Yazi). Needs Accessibility access on first start.
+skhd: link
+	@echo "==> Starting skhd..."
 	@skhd --restart-service 2>/dev/null || skhd --start-service
-	@mkdir -p $(HOME)/Library/LaunchAgents
-	@sed "s|__HOME__|$(HOME)|g" launchd/com.user.flashspace.plist > $(HOME)/Library/LaunchAgents/com.user.flashspace.plist
-	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.flashspace.plist 2>/dev/null || true
-	@launchctl enable gui/$$(id -u)/com.user.flashspace
-	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.flashspace.plist
-	@osascript -e 'tell application "FlashSpace" to quit' >/dev/null 2>&1 || true
-	@sleep 0.3
-	@open -gja FlashSpace
-	@attempt=0; \
-	while [ $$attempt -lt 30 ]; do \
-		if flashspace list-workspaces >/dev/null 2>&1; then \
-			echo "  FlashSpace started with declarative app workspaces."; \
-			exit 0; \
-		fi; \
-		attempt=$$((attempt + 1)); \
-		sleep 0.1; \
-	done; \
-	echo "  ⚠️  FlashSpace started, but its CLI did not answer yet."
 # Smart symlink: dotfiles/.* -> ~, dotfiles/<dir> -> ~/.config/<dir>
 link:
 	@echo "==> Linking dotfiles..."
@@ -187,14 +151,10 @@ link:
 	@# Link zed/settings.json only (preserve Zed's own extensions, keymap, etc.)
 	@mkdir -p $(CONFIG_DIR)/zed
 	@ln -sfnv $(DOTFILES_DIR)/zed/settings.json $(CONFIG_DIR)/zed/settings.json
-	@# Link Sublime Text preferences (lives in ~/Library, not ~/.config)
-	@mkdir -p "$(HOME)/Library/Application Support/Sublime Text/Packages/User"
-	@ln -sfnv $(DOTFILES_DIR)/sublime-text/Preferences.sublime-settings \
-		"$(HOME)/Library/Application Support/Sublime Text/Packages/User/Preferences.sublime-settings"
-	@# Link directories to ~/.config/ (except bin/, zed/, sublime-text/ which are handled above)
+	@# Link directories to ~/.config/ (except bin/ and zed/, handled here and above)
 	@for dir in $(DOTFILES_DIR)/*/; do \
 		name=$$(basename "$$dir"); \
-		if [ "$$name" = "zed" ] || [ "$$name" = "sublime-text" ] || [ "$$name" = "obsidian" ]; then \
+		if [ "$$name" = "zed" ]; then \
 			continue; \
 		elif [ "$$name" = "bin" ]; then \
 			if [ -d "$(HOME)/.local/bin" ] && [ ! -L "$(HOME)/.local/bin" ]; then \
@@ -215,67 +175,6 @@ link:
 			ln -sfnv "$$dir" "$$target"; \
 		fi; \
 	done
-	@# Link playbook repo into Obsidian vault (symlink so iCloud doesn't sync .git)
-	@if [ -d "$(HOME)/code/playbook" ]; then \
-		ln -sfnv $(HOME)/code/playbook "$(HOME)/Library/Mobile Documents/iCloud~md~obsidian/Documents/Travail/Projects/Budget"; \
-	else \
-		echo "  ~/code/playbook not found, skipping Obsidian playbook link"; \
-	fi
-
-# Copy Obsidian theme and plugins to vault (copy, not symlink, to avoid iCloud sync issues)
-obsidian:
-	@echo "==> Applying Obsidian config..."
-	@if [ -d "$(OBSIDIAN_VAULT)" ]; then \
-		cp -f $(DOTFILES_DIR)/obsidian/appearance.json "$(OBSIDIAN_VAULT)/appearance.json"; \
-		cp -f $(DOTFILES_DIR)/obsidian/community-plugins.json "$(OBSIDIAN_VAULT)/community-plugins.json"; \
-		mkdir -p "$(OBSIDIAN_VAULT)/themes/Vanilla AMOLED"; \
-		cp -f "$(DOTFILES_DIR)/obsidian/themes/Vanilla AMOLED/manifest.json" "$(OBSIDIAN_VAULT)/themes/Vanilla AMOLED/manifest.json"; \
-		cp -f "$(DOTFILES_DIR)/obsidian/themes/Vanilla AMOLED/theme.css" "$(OBSIDIAN_VAULT)/themes/Vanilla AMOLED/theme.css"; \
-		cp -r $(DOTFILES_DIR)/obsidian/plugins/ "$(OBSIDIAN_VAULT)/plugins/"; \
-		echo "  Obsidian config applied!"; \
-	else \
-		echo "  Obsidian vault not found, skipping (open Obsidian and create vault first)"; \
-	fi
-
-# Build and install sketchybar helpers (SbarLua, event providers, menus)
-sketchybar:
-	@echo "==> Setting up sketchybar..."
-	@# Install SbarLua (Lua bindings for sketchybar)
-	@if [ ! -d "$(HOME)/.local/share/sketchybar_lua" ]; then \
-		echo "  Installing SbarLua..."; \
-		rm -rf /tmp/SbarLua; \
-		git clone https://github.com/FelixKratz/SbarLua.git /tmp/SbarLua; \
-		cd /tmp/SbarLua && make install; \
-		rm -rf /tmp/SbarLua; \
-	fi
-	@# Install sketchybar-app-font
-	@if [ ! -f "$(HOME)/Library/Fonts/sketchybar-app-font.ttf" ]; then \
-		echo "  Installing sketchybar-app-font..."; \
-		curl -sL https://github.com/kvndrsslr/sketchybar-app-font/releases/download/v2.0.5/sketchybar-app-font.ttf \
-			-o "$(HOME)/Library/Fonts/sketchybar-app-font.ttf"; \
-	fi
-	@# Build event providers (cpu_load, network_load, menus)
-	@echo "  Building sketchybar helpers..."
-	@cd $(CONFIG_DIR)/sketchybar/helpers && make
-	@# Install theme watcher: dark-notify triggers sketchybar --reload on appearance change
-	@echo "  Installing theme watcher..."
-	@mkdir -p $(HOME)/Library/LaunchAgents
-	@sed "s|__HOME__|$(HOME)|g" launchd/com.user.sketchybar-theme.plist > $(HOME)/Library/LaunchAgents/com.user.sketchybar-theme.plist
-	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.sketchybar-theme.plist 2>/dev/null || true
-	@launchctl enable gui/$$(id -u)/com.user.sketchybar-theme
-	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.sketchybar-theme.plist
-	@# Start sketchybar service
-	@brew services start sketchybar 2>/dev/null || true
-	@echo "  Sketchybar ready!"
-
-# Keep SketchyBar installed and configured, but do not run it by default.
-# Run `make sketchybar` to re-enable it later.
-disable-sketchybar:
-	@echo "==> Disabling sketchybar..."
-	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.sketchybar-theme.plist 2>/dev/null || true
-	@launchctl disable gui/$$(id -u)/com.user.sketchybar-theme
-	@brew services stop sketchybar >/dev/null 2>&1 || true
-	@echo "  Sketchybar disabled; configuration preserved."
 
 # Install WezTerm login helpers
 # Reuses a responsive mux server, or cleans stale unix-domain sockets before
@@ -344,31 +243,6 @@ somneo-sleep-sync:
 	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.somneo-sleep-sync.plist
 	@echo "  Somneo sync registered; the next future Sleep Focus boundary will be mirrored."
 	@echo "  ⚠️  Manual step (once): grant Full Disk Access to Somneo Sleep Sync.app."
-
-# Install Helium PWAs — native Helium web apps (Google Chat, Google Meet).
-# Their links open inside Helium instead of the default browser (unlike Chrome PWAs,
-# whose external links bypass Finicky). Requires each PWA to be installed once via
-# Helium's ⋮ menu > "Install app…"; the script regenerates the .app on re-runs.
-pwa-helium:
-	@bash ./pwa-helium.sh
-
-# Pull Ollama models
-ollama:
-	@echo "==> Pulling Ollama models..."
-	@brew services start ollama >/dev/null 2>&1 || true
-	@for _ in 1 2 3 4 5 6 7 8 9 10; do ollama list >/dev/null 2>&1 && break; sleep 1; done
-	@ollama list | grep -q mistral-small3.2 || ollama pull mistral-small3.2 || true
-
-# Snapshot the live UHK Agent user-config into the repo (re-imported manually via Agent)
-uhk-backup:
-	@echo "==> Backing up UHK config..."
-	@latest=$$(ls -t "$(UHK_AGENT_DIR)"/*.json 2>/dev/null | head -1); \
-	if [ -n "$$latest" ]; then \
-		cp "$$latest" $(DOTFILES_DIR)/uhk/uhk-config.json; \
-		echo "  Saved $$latest -> dotfiles/uhk/uhk-config.json"; \
-	else \
-		echo "  No UHK Agent config found (open UHK Agent at least once first)"; \
-	fi
 
 # Pack the secrets a new Mac cannot regenerate (SSH keys, signing keys, untracked
 # .env files...) into an encrypted disk image to AirDrop to the other Mac.

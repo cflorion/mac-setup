@@ -39,42 +39,6 @@ Each camera key shows one source and hides the others in one shot.
 
 ---
 
-## FlashSpace — App Workspaces
-
-### Workspaces
-| Shortcut | Action |
-|---|---|
-| Hyper+← / → | Previous / next workspace |
-| Option+Tab | Workspace switcher |
-
-### Focus or launch app (key = workspace)
-| Shortcut | App |
-|---|---|
-| Hyper+W | WezTerm |
-| Hyper+F | yazi (Files) |
-| Hyper+M | Superhuman (Mail) |
-| Hyper+P | KissMail |
-| Hyper+S | msga |
-| Hyper+D | WhatsApp |
-| Hyper+H | Messages |
-| Hyper+C | Claude |
-| Hyper+L | Linear |
-| Hyper+O | Obsidian |
-| Hyper+R | Reminders |
-| Hyper+A | Calendar (Agenda) |
-| Hyper+V | Google Meet (Visio) |
-| Hyper+B | Safari (Browser) |
-| Hyper+G | ChatGPT |
-| Hyper+Y | Kaset (YouTube Music) |
-| Hyper+N | Apple Notes |
-
-Each workspace contains exactly one application. The focused window fills the
-display without entering macOS native fullscreen, so switching does not create
-or animate native Spaces. Hyper+F remains a separate skhd command because Yazi
-is a WezTerm window rather than an independent macOS application.
-
----
-
 ## Links — Finicky
 
 Finicky is the default browser: it sends every link to Safari.
@@ -82,10 +46,10 @@ Finicky is the default browser: it sends every link to Safari.
 | Action | Opens in |
 |---|---|
 | Click a link | Safari |
-| Shift+click a link (outside Safari) | Helium |
+| Shift+click a link (outside Safari) | Chrome |
 
 > Links clicked inside Safari stay in Safari — Finicky never sees them.
-> In WezTerm, Shift+click is also a selection gesture — not a reliable way to send a link to Helium.
+> In WezTerm, Shift+click is also a selection gesture — not a reliable way to send a link to Chrome.
 
 ---
 

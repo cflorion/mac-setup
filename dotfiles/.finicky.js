@@ -2,7 +2,7 @@
 // Docs: https://github.com/johnste/finicky/wiki/Configuration-(v4)
 
 export default {
-  // Safari for everything; Helium only on demand (Shift, below).
+  // Safari for everything; Chrome only on demand (Shift, below).
   defaultBrowser: "Safari",
 
   options: {
@@ -14,13 +14,13 @@ export default {
 
   handlers: [
     {
-      // Shift+click a link in another app → Helium. Not ⌘ (Zed and VS Code
+      // Shift+click a link in another app → Chrome. Not ⌘ (Zed and VS Code
       // open links on ⌘-click), ⌥ (⌥-click marks a Slack message unread) or
       // ⌃ (⌃-click is a right-click, and Hyper and Meh both hold ⌃).
       // First, so it also beats the Linear rule. Links clicked inside Safari
       // never reach Finicky.
       match: () => finicky.getModifierKeys().shift,
-      browser: "Helium",
+      browser: "Google Chrome",
     },
     {
       match: "linear.app/*",

@@ -38,7 +38,7 @@ one Mac, put it in the `Brewfile` (or `apps-mas.sh`), commit, and run
 
 The role file `~/.config/mac-setup/role` (`desktop` or `laptop`, set by the
 bootstrap or `make role ROLE=…`) keeps home-only jobs off the laptop: the
-Somneo sync, the daily trackers visit and the ~15 GB Ollama model.
+Somneo sync and the daily trackers visit.
 
 > Some settings require a manual step: they are printed in the terminal
 > with the `⚠️  Manual step:` marker.
@@ -66,7 +66,6 @@ Somneo sync, the daily trackers visit and the ~15 GB Ollama model.
 | Command | Effect |
 |---|---|
 | `make brew` | Install the apps listed in `Brewfile` |
-| `make fuji-webcam` | Install FUJIFILM X Webcam from the bundled `.pkg` (needs sudo) |
 | `make mas` | Install Mac App Store apps |
 | `make node` | Install Node.js LTS (via fnm) |
 | `make npm-global` | Install global packages (via pnpm) |
@@ -74,42 +73,13 @@ Somneo sync, the daily trackers visit and the ~15 GB Ollama model.
 | `make macos` | Apply all macOS settings |
 | `make macos-<module>` | Apply a single setting (see the list below) |
 | `make raycast` | Configure Raycast (frees Cmd+Space, imports the config) |
-| `make flashspace` | Start FlashSpace app workspaces and stop AeroSpace |
-| `make sketchybar` | Build and enable the optional SketchyBar menu bar |
-| `make disable-sketchybar` | Stop SketchyBar and its theme watcher without removing their config |
-| `make obsidian` | Copy the Obsidian theme and plugins into the vault |
-| `make pwa-helium` | Create Helium app-window wrappers (links open in Helium) |
-| `make ollama` | Pull the Ollama models (desktop only in `make install`) |
+| `make skhd` | (Re)start skhd, the global shortcuts of `dotfiles/skhd/skhdrc` |
 | `make trackers` | Open the private trackers once a day (desktop only in `make install`) |
 | `make somneo-sleep-sync` | Mirror the iPhone Sleep wake time to a Philips Somneo (desktop only) |
 
 `make macos-<module>` modules:
 `finder` · `dock` · `keyboard` · `trackpad` · `mission-control` · `desktop` ·
 `control-center` · `pointer`
-
-SketchyBar remains installed and configured, but `make install` and `make update`
-leave it disabled by default. Run `make sketchybar` if you want it back.
-
-### FlashSpace app workspaces
-
-FlashSpace replaces AeroSpace with virtual app workspaces defined entirely in
-`dotfiles/flashspace/`. It stays inside one native macOS Space: Hyper+letter
-hides the previous application, opens or reveals the selected one, and leaves
-exactly that application visible. WhatsApp (`D`) and Messages (`H`) are separate
-because FlashSpace manages complete applications rather than individual windows.
-
-FlashSpace deliberately does not resize windows. After every workspace switch,
-`flashspace-maximize` uses macOS Accessibility to fill the focused window without
-tiling and without using macOS native fullscreen. skhd only owns the remaining
-non-workspace commands (Yazi and the Raycast GitHub deeplinks). Yazi is focused
-through macOS Accessibility, so the setup has no Yabai dependency. SIP remains on.
-
-On first install, run `make flashspace`, then enable FlashSpace and skhd
-in **System Settings → Privacy & Security → Accessibility**. Re-run
-`make flashspace` afterwards. The only manual operation is macOS security consent;
-workspaces, apps, shortcuts, startup and window sizing all come from this repo.
-The old AeroSpace configuration remains available as a rollback option, with
-automatic startup disabled.
 
 The DASUNG Paperlike agent lives in its own repository,
 [cflorion/ditherbuster](https://github.com/cflorion/ditherbuster), cloned in
@@ -157,13 +127,10 @@ mac-setup/
 ├── Makefile              # Entry point: all the commands above
 ├── bootstrap.sh          # First-install script (run via curl)
 ├── Brewfile              # Homebrew apps (formulae + casks)
-├── installers/           # Vendor .pkg files with no Homebrew cask (Fuji X Webcam)
 │
 ├── apps-mas.sh           # Mac App Store apps (via `mas`)
 ├── macos-defaults.sh     # Runs every module in macos/
 ├── raycast.sh            # Raycast config
-├── pwa.sh                # Recreates Chrome PWAs
-├── pwa-helium.sh         # Creates Helium app-window wrappers
 ├── run-steps.sh          # Runs install/update steps, keeps going, lists failures
 ├── drift.sh              # Differences between this Mac and the repo
 ├── secrets-export.sh     # Secrets -> encrypted disk image
@@ -185,24 +152,19 @@ mac-setup/
 │   ├── .finicky.js       # → ~/            (link router to browsers)
 │   ├── nvim/             # → ~/.config/nvim/    (Neovim / LazyVim)
 │   ├── wezterm/          # → ~/.config/wezterm/ (terminal)
-│   ├── flashspace/       # → ~/.config/flashspace/ (app workspaces)
-│   ├── skhd/             # → ~/.config/skhd/ (auxiliary hotkeys)
-│   ├── aerospace/        # → ~/.config/aerospace/ (disabled rollback config)
-│   ├── sketchybar/       # → ~/.config/sketchybar/ (menu bar, in Lua)
+│   ├── skhd/             # → ~/.config/skhd/ (global hotkeys)
 │   ├── karabiner/        # → ~/.config/karabiner/ (key remaps, e.g. Hyper)
 │   ├── atuin/ lazygit/ zed/ starship.toml …
-│   ├── bin/              # → ~/.local/bin/  (scripts: commit, pr, FlashSpace helpers…)
+│   ├── bin/              # → ~/.local/bin/  (scripts: commit, pr, popina-pdf…)
 │   ├── raycast/          # Raycast config export (*.rayconfig)
-│   ├── obsidian/         # Theme + plugins (copied, not symlinked)
-│   ├── msga/             # msga prefs: e-ink theme, font (merged by `make msga`)
-│   └── sublime-text/     # → ~/Library/.../Sublime Text/
+│   └── msga/             # msga prefs: e-ink theme, font (merged by `make msga`)
 │
 ├── apps/eye-break/       # EyeBreak: menu-bar app for eye breaks (`make eye-break`)
-├── launchd/              # LaunchAgents (e.g. reload SketchyBar on theme change, daily trackers in Safari)
+├── launchd/              # LaunchAgents (e.g. daily trackers in Safari, Somneo sync)
 ├── documents/            # Templates (e.g. Typst) copied into ~/templates/
 ├── wallpapers/           # Wallpapers
 │
-├── shortcuts.md          # All my keyboard shortcuts (FlashSpace, Raycast, WezTerm…)
+├── shortcuts.md          # All my keyboard shortcuts (Karabiner, Raycast, WezTerm…)
 └── CLAUDE.md             # Notes for the AI assistant working on this repo
 ```
 

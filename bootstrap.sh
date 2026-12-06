@@ -23,7 +23,7 @@ sudo -v
 echo "==> This Mac's role"
 role="${MAC_ROLE:-$(cat "$ROLE_FILE" 2>/dev/null || true)}"
 while [[ "$role" != desktop && "$role" != laptop ]]; do
-  read -r -p "   desktop (home Mac: Somneo, trackers, Ollama model) or laptop? [laptop] " role
+  read -r -p "   desktop (home Mac: Somneo sync, daily trackers) or laptop? [laptop] " role
   role="${role:-laptop}"
 done
 mkdir -p "$(dirname "$ROLE_FILE")"

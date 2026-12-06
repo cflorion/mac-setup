@@ -64,16 +64,6 @@ eval "$(fnm env --use-on-cd --shell zsh)"
 eval "$(zoxide init zsh)"
 eval "$(starship init zsh)"
 eval "$(atuin init zsh)"
-# -------
-# Ollama
-# -------
-
-source "$(brew --prefix)/share/ollama/homebrew_completions.zsh" 2>/dev/null || true
-alias ol="ollama"
-export OLLAMA_DEFAULT_MODEL="mistral-small3.2"
-
-# LM Studio CLI
-export PATH="$PATH:$HOME/.lmstudio/bin"
 
 # -------
 # yazi — cd on exit
