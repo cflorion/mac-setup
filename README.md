@@ -155,13 +155,12 @@ mac-setup/
 │   ├── skhd/             # → ~/.config/skhd/ (global hotkeys)
 │   ├── karabiner/        # → ~/.config/karabiner/ (key remaps, e.g. Hyper)
 │   ├── atuin/ lazygit/ zed/ starship.toml …
-│   ├── bin/              # → ~/.local/bin/  (scripts: commit, pr, popina-pdf…)
+│   ├── bin/              # → ~/.local/bin/  (scripts: commit, pr, trackers-daily…)
 │   ├── raycast/          # Raycast config export (*.rayconfig)
 │   └── msga/             # msga prefs: e-ink theme, font (merged by `make msga`)
 │
 ├── apps/eye-break/       # EyeBreak: menu-bar app for eye breaks (`make eye-break`)
 ├── launchd/              # LaunchAgents (e.g. daily trackers in Safari, Somneo sync)
-├── documents/            # Templates (e.g. Typst) copied into ~/templates/
 ├── wallpapers/           # Wallpapers
 │
 ├── shortcuts.md          # All my keyboard shortcuts (Karabiner, Raycast, WezTerm…)
