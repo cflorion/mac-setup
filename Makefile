@@ -4,17 +4,17 @@ OBSIDIAN_VAULT := $(HOME)/Library/Mobile Documents/iCloud~md~obsidian/Documents/
 
 UHK_AGENT_DIR := $(HOME)/Library/Application Support/uhk-agent
 
-.PHONY: all install update link brew fuji-webcam open-pdf-studio npm-global mas macos node raycast backup restore-ssh flashspace sketchybar disable-sketchybar obsidian ollama pwa-helium uhk-backup wezterm trackers eye-break msga \
+.PHONY: all install update link brew fuji-webcam open-pdf-studio npm-global mas macos node raycast backup restore-ssh flashspace sketchybar disable-sketchybar obsidian ollama pwa-helium uhk-backup wezterm trackers eye-break msga somneo-sleep-sync \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
 all: install
 
 # Full setup for a new machine
-install: brew fuji-webcam open-pdf-studio node npm-global link flashspace disable-sketchybar obsidian macos raycast mas ollama pwa-helium wezterm trackers eye-break msga
+install: brew fuji-webcam open-pdf-studio node npm-global link flashspace disable-sketchybar obsidian macos raycast mas ollama pwa-helium wezterm trackers eye-break msga somneo-sleep-sync
 	@echo "==> Setup complete!"
 
 # Fast update for daily use
-update: brew node link flashspace macos disable-sketchybar
+update: brew node link flashspace macos disable-sketchybar somneo-sleep-sync
 	@echo "==> Updates applied!"
 
 brew:
@@ -270,6 +270,29 @@ eye-break:
 # Merged into msga's settings.json; quit msga first.
 msga:
 	@bash ./msga-settings.sh
+
+# Mirror the next scheduled Sleep Focus end to the Philips Somneo on the LAN.
+# The iPhone alarm remains untouched and authoritative; the script only programs
+# a one-shot Somneo profile after validating the device and its readback.
+somneo-sleep-sync:
+	@echo "==> Installing Somneo Sleep Focus sync..."
+	@mkdir -p $(HOME)/Library/LaunchAgents $(HOME)/Library/Logs "$(HOME)/Applications/Somneo Sleep Sync.app/Contents/MacOS"
+	@chmod +x $(DOTFILES_DIR)/bin/somneo-sleep-sync
+	@if [ ! -x "$(HOME)/Applications/Somneo Sleep Sync.app/Contents/MacOS/SomneoSleepSync" ] \
+		|| [ somneo/SomneoSleepSync.m -nt "$(HOME)/Applications/Somneo Sleep Sync.app/Contents/MacOS/SomneoSleepSync" ] \
+		|| [ somneo/Info.plist -nt "$(HOME)/Applications/Somneo Sleep Sync.app/Contents/Info.plist" ]; then \
+		xcrun clang -fobjc-arc -Os -Wall -Wextra -framework Foundation somneo/SomneoSleepSync.m -o "$(HOME)/Applications/Somneo Sleep Sync.app/Contents/MacOS/SomneoSleepSync"; \
+		cp somneo/Info.plist "$(HOME)/Applications/Somneo Sleep Sync.app/Contents/Info.plist"; \
+		codesign --force --sign - "$(HOME)/Applications/Somneo Sleep Sync.app" >/dev/null; \
+	fi
+	@sed "s|__HOME__|$(HOME)|g" launchd/com.user.somneo-focus-bridge.plist > $(HOME)/Library/LaunchAgents/com.user.somneo-focus-bridge.plist
+	@sed "s|__HOME__|$(HOME)|g" launchd/com.user.somneo-sleep-sync.plist > $(HOME)/Library/LaunchAgents/com.user.somneo-sleep-sync.plist
+	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.somneo-focus-bridge.plist 2>/dev/null || true
+	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.somneo-sleep-sync.plist 2>/dev/null || true
+	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.somneo-focus-bridge.plist
+	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.somneo-sleep-sync.plist
+	@echo "  Somneo sync registered; the next future Sleep Focus boundary will be mirrored."
+	@echo "  ⚠️  Manual step (once): grant Full Disk Access to Somneo Sleep Sync.app."
 
 # Install Helium PWAs — native Helium web apps (Google Chat, Google Meet).
 # Their links open inside Helium instead of the default browser (unlike Chrome PWAs,

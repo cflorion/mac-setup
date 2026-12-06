@@ -6,6 +6,7 @@ backup/
 # ~/.config/raycast symlink. They are not config — only the *.rayconfig
 # export is meaningful — so keep them out of git.
 dotfiles/raycast/extensions/
+dotfiles/raycast/node-compile-cache/
 
 # Karabiner-Elements auto-generates these on every config change.
 dotfiles/karabiner/automatic_backups/

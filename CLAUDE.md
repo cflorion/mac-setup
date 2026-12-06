@@ -16,7 +16,7 @@ When the user ask changes, the goal is to update this macOs setup repo.
 - `make link` — Symlink dotfiles only
 - `make brew` — Install Homebrew packages only
 - `make macos` — Apply all macOS defaults
-- `make trackers` — Install the LaunchAgent that opens the private torrent trackers (c411.org, digitalcore.club, tr4ker.net, v3x.club) in Safari once a day
+- `make trackers` — Install the LaunchAgent that opens the private torrent trackers (c411.org, digitalcore.club, gemini-tracker.org, v3x.club, www.yggreborn.org, zxxclub.com) in Safari once a day
 - `make eye-break` — Build the EyeBreak menu-bar app (eye breaks) into `~/Applications` and start it at login
 - `make msga` — Merge the tracked msga preferences (`dotfiles/msga/settings.json`) into msga's settings; quit msga first
 - `make fuji-webcam` — Install FUJIFILM X Webcam from the bundled `.pkg` (no Homebrew cask exists; needs sudo, restart after)

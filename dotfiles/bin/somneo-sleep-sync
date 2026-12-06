@@ -1,0 +1,452 @@
+#!/usr/bin/env python3
+"""Mirror the iPhone Sleep Focus wake boundary to a Philips Somneo HF367x.
+
+The iPhone alarm stays authoritative. This helper only reads macOS' synced
+Focus assertion and configures one Somneo alarm profile on the local network.
+"""
+
+from __future__ import annotations
+
+import argparse
+import contextlib
+import datetime as dt
+import fcntl
+import http.client
+import json
+import os
+import socket
+import ssl
+import sys
+import time
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Any, Iterator
+
+
+APPLE_EPOCH_OFFSET = 978_307_200
+FOCUS_MODE = "com.apple.sleep.sleep-mode"
+FOCUS_REASONS = {"schedule", "user-action"}
+DEFAULT_FOCUS_FILE = Path.home() / "Library/DoNotDisturb/DB/Assertions.json"
+DEFAULT_STATE_DIR = Path.home() / ".local/state/somneo-sleep-sync"
+DEFAULT_PROFILE = 1
+DEFAULT_ALARM_LEAD_MINUTES = 5
+DEFAULT_SUNRISE_DURATION_MINUTES = 25
+DEFAULT_SUNRISE_LEVEL = 20
+MAX_WAKE_HOURS_AHEAD = 36
+MIN_WAKE_MINUTES_AHEAD = 10
+MAX_BRIDGE_AGE_MINUTES = 15
+API_PREFIX = "/di/v1/products/1"
+
+
+class SyncError(RuntimeError):
+    """A recoverable synchronization failure."""
+
+
+def log(message: str) -> None:
+    stamp = dt.datetime.now().astimezone().isoformat(timespec="seconds")
+    print(f"{stamp} {message}", flush=True)
+
+
+def walk_objects(value: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(value, dict):
+        yield value
+        for child in value.values():
+            yield from walk_objects(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from walk_objects(child)
+
+
+def next_sleep_wake_timestamp(
+    assertions: dict[str, Any], now: float | None = None
+) -> int | None:
+    """Return the nearest future scheduled Sleep Focus end as Unix time."""
+    current = time.time() if now is None else now
+    earliest = current + MIN_WAKE_MINUTES_AHEAD * 60
+    latest = current + MAX_WAKE_HOURS_AHEAD * 60 * 60
+    candidates: list[int] = []
+
+    for item in walk_objects(assertions):
+        if item.get("assertionDetailsModeIdentifier") != FOCUS_MODE:
+            continue
+        if item.get("assertionDetailsReason") not in FOCUS_REASONS:
+            continue
+        apple_timestamp = item.get("assertionDetailsUserVisibleEndDate")
+        if not isinstance(apple_timestamp, (int, float)):
+            continue
+        unix_timestamp = int(apple_timestamp + APPLE_EPOCH_OFFSET)
+        if earliest <= unix_timestamp <= latest:
+            candidates.append(unix_timestamp)
+
+    return min(candidates) if candidates else None
+
+
+def load_next_wake(focus_file: Path | str, now: float | None = None) -> int | None:
+    try:
+        if str(focus_file) == "-":
+            assertions = json.load(sys.stdin)
+        else:
+            with Path(focus_file).open(encoding="utf-8") as handle:
+                assertions = json.load(handle)
+    except FileNotFoundError:
+        raise SyncError(f"Focus assertions not found: {focus_file}") from None
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SyncError(f"Cannot read Focus assertions: {exc}") from exc
+    return next_sleep_wake_timestamp(assertions, now=now)
+
+
+def load_bridge_wake(wake_file: Path, now: float | None = None) -> int | None:
+    current = time.time() if now is None else now
+    try:
+        with wake_file.open(encoding="utf-8") as handle:
+            value = json.load(handle)
+    except FileNotFoundError:
+        return None
+    except (OSError, json.JSONDecodeError) as exc:
+        raise SyncError(f"Cannot read Focus bridge state: {exc}") from exc
+
+    if not isinstance(value, dict):
+        raise SyncError("Focus bridge state has an unexpected shape")
+    updated_at = value.get("updated_at")
+    if not isinstance(updated_at, (int, float)):
+        raise SyncError("Focus bridge state has no update timestamp")
+    if not 0 <= current - updated_at <= MAX_BRIDGE_AGE_MINUTES * 60:
+        return None
+    wake_at = value.get("wake_at")
+    if wake_at is None:
+        return None
+    if not isinstance(wake_at, (int, float)):
+        raise SyncError("Focus bridge state has an invalid wake timestamp")
+    earliest = current + MIN_WAKE_MINUTES_AHEAD * 60
+    latest = current + MAX_WAKE_HOURS_AHEAD * 60 * 60
+    return int(wake_at) if earliest <= wake_at <= latest else None
+
+
+def alarm_timestamp(wake_timestamp: int, lead_minutes: int) -> int:
+    return wake_timestamp - lead_minutes * 60
+
+
+def alarm_payload(
+    alarm_at: int,
+    *,
+    profile: int,
+    sunrise_duration: int,
+    sunrise_level: int,
+) -> dict[str, Any]:
+    local_alarm = dt.datetime.fromtimestamp(alarm_at).astimezone()
+    return {
+        "prfnr": profile,
+        "prfvs": True,
+        "prfen": True,
+        "almhr": local_alarm.hour,
+        "almmn": local_alarm.minute,
+        # Somneo's special value for the next occurrence only. It avoids a stale
+        # repeating alarm if this Mac stops synchronizing on a later night.
+        "daynm": 0,
+        "pwrsz": 0,
+        "ctype": 0,
+        "curve": sunrise_level,
+        "durat": sunrise_duration,
+    }
+
+
+def parse_ssdp_headers(payload: bytes) -> dict[str, str]:
+    headers: dict[str, str] = {}
+    for raw_line in payload.decode("iso-8859-1", errors="replace").split("\r\n")[1:]:
+        if ":" not in raw_line:
+            continue
+        key, value = raw_line.split(":", 1)
+        headers[key.strip().lower()] = value.strip()
+    return headers
+
+
+def discover_somneo(timeout: float = 3.0) -> str:
+    request = "\r\n".join(
+        [
+            "M-SEARCH * HTTP/1.1",
+            "HOST: 239.255.255.250:1900",
+            'MAN: "ssdp:discover"',
+            "MX: 2",
+            "ST: urn:philips-com:device:DiProduct:1",
+            "",
+            "",
+        ]
+    ).encode("ascii")
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    try:
+        sock.settimeout(0.25)
+        sock.sendto(request, ("239.255.255.250", 1900))
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                payload, address = sock.recvfrom(65_535)
+            except socket.timeout:
+                continue
+            headers = parse_ssdp_headers(payload)
+            server = headers.get("server", "").lower()
+            location = headers.get("location", "")
+            response_text = payload.decode("iso-8859-1", errors="ignore")
+            if "wake-up light" in server or "philips-com:device:DiProduct" in response_text:
+                location_host = urllib.parse.urlparse(location).hostname
+                return location_host or address[0]
+    except OSError as exc:
+        raise SyncError(f"Somneo discovery failed: {exc}") from exc
+    finally:
+        sock.close()
+    raise SyncError("No Philips Wake-up Light found by SSDP")
+
+
+def description_for(host: str, timeout: float = 5.0) -> dict[str, str]:
+    url = f"http://{host}/upnp/description.xml"
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            document = ET.fromstring(response.read())
+    except (OSError, ET.ParseError) as exc:
+        raise SyncError(f"Cannot identify Somneo at {host}: {exc}") from exc
+
+    def element_text(name: str) -> str:
+        element = document.find(f".//{{*}}{name}")
+        return element.text.strip() if element is not None and element.text else ""
+
+    details = {
+        "friendly_name": element_text("friendlyName"),
+        "model": element_text("modelName"),
+        "model_number": element_text("modelNumber"),
+        "udn": element_text("UDN"),
+    }
+    if not details["model_number"].startswith("HF367"):
+        raise SyncError(
+            f"Refusing non-HF367x device at {host}: {details['model_number'] or 'unknown'}"
+        )
+    return details
+
+
+def api_request(
+    host: str,
+    endpoint: str,
+    *,
+    method: str = "GET",
+    payload: dict[str, Any] | None = None,
+    timeout: float = 15.0,
+) -> dict[str, Any]:
+    body = None if payload is None else json.dumps(payload, separators=(",", ":")).encode()
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    context = ssl._create_unverified_context()  # Philips ships a device-local self-signed cert.
+    connection = http.client.HTTPSConnection(host, timeout=timeout, context=context)
+    try:
+        connection.request(method, f"{API_PREFIX}/{endpoint}", body=body, headers=headers)
+        response = connection.getresponse()
+        response_body = response.read()
+    except OSError as exc:
+        raise SyncError(f"Somneo API request failed at {host}: {exc}") from exc
+    finally:
+        connection.close()
+
+    if not 200 <= response.status < 300:
+        raise SyncError(f"Somneo API returned HTTP {response.status} for {endpoint}")
+    try:
+        return json.loads(response_body or b"{}")
+    except json.JSONDecodeError as exc:
+        raise SyncError(f"Somneo returned invalid JSON for {endpoint}") from exc
+
+
+def verify_alarm(host: str, payload: dict[str, Any]) -> None:
+    time_data = api_request(host, "wualm/aalms")
+    time.sleep(0.15)
+    enabled_data = api_request(host, "wualm/aenvs")
+    index = int(payload["prfnr"]) - 1
+    try:
+        actual = {
+            "hour": time_data["almhr"][index],
+            "minute": time_data["almmn"][index],
+            "days": time_data["daynm"][index],
+            "enabled": enabled_data["prfen"][index],
+            "visible": enabled_data["prfvs"][index],
+        }
+    except (KeyError, IndexError, TypeError) as exc:
+        raise SyncError("Somneo alarm readback had an unexpected shape") from exc
+
+    expected = {
+        "hour": payload["almhr"],
+        "minute": payload["almmn"],
+        "days": payload["daynm"],
+        "enabled": True,
+        "visible": True,
+    }
+    if actual != expected:
+        raise SyncError(f"Somneo alarm readback mismatch: expected {expected}, got {actual}")
+
+
+def load_state(state_file: Path) -> dict[str, Any]:
+    try:
+        with state_file.open(encoding="utf-8") as handle:
+            value = json.load(handle)
+            return value if isinstance(value, dict) else {}
+    except (FileNotFoundError, OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_state(state_file: Path, state: dict[str, Any]) -> None:
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    temporary = state_file.with_suffix(".tmp")
+    temporary.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    temporary.replace(state_file)
+
+
+@contextlib.contextmanager
+def single_instance(lock_file: Path) -> Iterator[bool]:
+    lock_file.parent.mkdir(parents=True, exist_ok=True)
+    with lock_file.open("w") as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+            return
+        yield True
+
+
+def resolve_host(configured_host: str | None, state: dict[str, Any]) -> str:
+    candidates = [configured_host, os.environ.get("SOMNEO_HOST"), state.get("host")]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        try:
+            description_for(str(candidate))
+            return str(candidate)
+        except SyncError:
+            continue
+    discovered = discover_somneo()
+    description_for(discovered)
+    return discovered
+
+
+def format_local(timestamp: int) -> str:
+    return dt.datetime.fromtimestamp(timestamp).astimezone().isoformat(timespec="minutes")
+
+
+def synchronize(args: argparse.Namespace) -> int:
+    state_dir = Path(args.state_dir).expanduser()
+    state_file = state_dir / "state.json"
+    with single_instance(state_dir / "sync.lock") as acquired:
+        if not acquired:
+            return 0
+
+        if args.wake_file:
+            wake_at = load_bridge_wake(Path(args.wake_file).expanduser())
+        else:
+            focus_file = (
+                args.focus_file if args.focus_file == "-" else Path(args.focus_file).expanduser()
+            )
+            wake_at = load_next_wake(focus_file)
+        if wake_at is None:
+            return 0
+
+        alarm_at = alarm_timestamp(wake_at, args.alarm_lead)
+        payload = alarm_payload(
+            alarm_at,
+            profile=args.profile,
+            sunrise_duration=args.sunrise_duration,
+            sunrise_level=args.sunrise_level,
+        )
+        state = load_state(state_file)
+        if state.get("wake_at") == wake_at and state.get("verified") is True:
+            return 0
+
+        if args.dry_run:
+            log(
+                f"dry-run wake={format_local(wake_at)} alarm={format_local(alarm_at)} "
+                f"payload={json.dumps(payload, sort_keys=True)}"
+            )
+            return 0
+
+        host = resolve_host(args.host, state)
+        details = description_for(host)
+        api_request(host, "wualm/prfwu", method="PUT", payload=payload)
+        time.sleep(0.25)
+        verify_alarm(host, payload)
+        save_state(
+            state_file,
+            {
+                "alarm_at": alarm_at,
+                "host": host,
+                "model_number": details["model_number"],
+                "profile": args.profile,
+                "synced_at": int(time.time()),
+                "verified": True,
+                "wake_at": wake_at,
+            },
+        )
+        log(
+            f"synced {details['model_number']} at {host}: sunrise starts "
+            f"{format_local(alarm_at - args.sunrise_duration * 60)}, "
+            f"Somneo alarm {format_local(alarm_at)}, iPhone wake {format_local(wake_at)}"
+        )
+        return 0
+
+
+def status(args: argparse.Namespace) -> int:
+    state = load_state(Path(args.state_dir).expanduser() / "state.json")
+    host = resolve_host(args.host, state)
+    details = description_for(host)
+    time_data = api_request(host, "wualm/aalms")
+    time.sleep(0.15)
+    enabled_data = api_request(host, "wualm/aenvs")
+    index = args.profile - 1
+    try:
+        summary = {
+            "host": host,
+            "model_number": details["model_number"],
+            "profile": args.profile,
+            "enabled": enabled_data["prfen"][index],
+            "visible": enabled_data["prfvs"][index],
+            "hour": time_data["almhr"][index],
+            "minute": time_data["almmn"][index],
+            "days": time_data["daynm"][index],
+            "last_sync": state or None,
+        }
+    except (KeyError, IndexError, TypeError) as exc:
+        raise SyncError("Somneo alarm status had an unexpected shape") from exc
+    print(json.dumps(summary, indent=2, sort_keys=True))
+    return 0
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(description=__doc__)
+    result.add_argument("--status", action="store_true", help="read the Somneo alarm state")
+    result.add_argument("--dry-run", action="store_true", help="show the next update without writing")
+    result.add_argument("--host", help="Somneo IP/hostname; otherwise cache or SSDP discovery")
+    result.add_argument("--focus-file", default=str(DEFAULT_FOCUS_FILE))
+    result.add_argument("--wake-file", help="minimal wake state written by the app bridge")
+    result.add_argument("--state-dir", default=str(DEFAULT_STATE_DIR))
+    result.add_argument("--profile", type=int, default=DEFAULT_PROFILE, choices=range(1, 17))
+    result.add_argument(
+        "--alarm-lead", type=int, default=DEFAULT_ALARM_LEAD_MINUTES, choices=range(0, 31)
+    )
+    result.add_argument(
+        "--sunrise-duration",
+        type=int,
+        default=DEFAULT_SUNRISE_DURATION_MINUTES,
+        choices=range(4, 41),
+    )
+    result.add_argument(
+        "--sunrise-level", type=int, default=DEFAULT_SUNRISE_LEVEL, choices=range(1, 26)
+    )
+    return result
+
+
+def main() -> int:
+    args = parser().parse_args()
+    try:
+        return status(args) if args.status else synchronize(args)
+    except SyncError as exc:
+        log(f"error: {exc}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

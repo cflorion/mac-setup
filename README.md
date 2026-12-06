@@ -55,6 +55,7 @@ It installs the Command Line Tools + Homebrew, clones this repo into
 | `make pwa` | Recreate the Chrome PWA shortcuts (e.g. Google Chat) |
 | `make pwa-helium` | Create Helium app-window wrappers (links open in Helium) |
 | `make ollama` | Pull the Ollama models |
+| `make somneo-sleep-sync` | Mirror the iPhone Sleep wake time to a Philips Somneo |
 
 `make macos-<module>` modules:
 `finder` · `dock` · `keyboard` · `trackpad` · `mission-control` · `desktop` ·
@@ -89,6 +90,37 @@ The DASUNG Paperlike agent lives in its own repository,
 `~/code/ditherbuster` and installed from there (`make install-control`).
 The general install/update targets do not enable it. See its documentation
 for hardware evidence and returning to the official client.
+
+### Philips Somneo wake-time sync
+
+`make somneo-sleep-sync` installs a LaunchAgent that watches the Sleep Focus
+schedule synced from the iPhone to this Mac. For a wake time of 08:00, it sets
+Somneo profile 1 to ring at 07:55 with a 25-minute sunrise, so the light starts
+at 07:30. The iPhone alarm is never changed and remains the fallback.
+
+The Somneo alarm is programmed for the next occurrence only. Before writing,
+the helper requires a wake boundary between 10 minutes and 36 hours away,
+identifies an HF367x on the local network, and verifies the alarm by reading it
+back. Its saved state is updated only after that verification succeeds. The
+existing Somneo sound choice is preserved.
+
+On first install, add `~/Applications/Somneo Sleep Sync.app` in **System
+Settings → Privacy & Security → Full Disk Access**. macOS requires this explicit
+consent to read the protected Focus schedule. The small background app reads
+only that file and exports only the next wake timestamp—not the Focus database.
+The unprivileged, auditable Python script handles the network and alarm logic.
+
+Useful diagnostics:
+
+```bash
+somneo-sleep-sync --dry-run
+somneo-sleep-sync --status
+tail -f ~/Library/Logs/somneo-sleep-sync.log
+```
+
+This relies on macOS' private `Assertions.json` representation of synced Focus
+schedules, so a future macOS update may require adapting the parser. Failure is
+safe: the helper logs an error and leaves the independent iPhone alarm intact.
 
 ---
 

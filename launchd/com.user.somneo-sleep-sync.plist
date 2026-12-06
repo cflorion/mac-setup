@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.user.somneo-sleep-sync</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>__HOME__/.local/bin/somneo-sleep-sync</string>
+		<string>--wake-file</string>
+		<string>__HOME__/.local/state/somneo-sleep-sync/wake.json</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>WatchPaths</key>
+	<array>
+		<string>__HOME__/.local/state/somneo-sleep-sync/wake.json</string>
+	</array>
+	<key>StartInterval</key>
+	<integer>300</integer>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>StandardOutPath</key>
+	<string>__HOME__/Library/Logs/somneo-sleep-sync.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/Library/Logs/somneo-sleep-sync.log</string>
+</dict>
+</plist>

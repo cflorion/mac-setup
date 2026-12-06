@@ -87,3 +87,28 @@ function y() {
 [ -s "$HOME/.bun/_bun" ] && source "$HOME/.bun/_bun"
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
+
+# Enable programmable sdb completion features.
+if [ -f ~/.sdb/.sdb-completion.bash ]; then
+ source ~/.sdb/.sdb-completion.bash
+fi
+
+export INSTALLED_PATH="/Users/ion/.tizen-extension-platform/server/sdktools/data"
+
+export PATH=$INSTALLED_PATH:$PATH
+
+export TIZEN_SDK_ROOT="/Users/ion/.tizen-extension-platform/server/sdktools/data"
+
+export PATH=$TIZEN_SDK_ROOT:$PATH
+
+export TIZEN_SDK="/Users/ion/.tizen-extension-platform/server/sdktools/data"
+
+export PATH=$TIZEN_SDK:$PATH
+
+export TIZEN_TOOLS_PATH="/Users/ion/.tizen-extension-platform/server/sdktools/data/tools"
+
+export PATH=$TIZEN_TOOLS_PATH:$PATH
+
+export TIZEN_CLI_PATH="/Users/ion/.tizen-extension-platform/server/sdktools/data/tools/ide/bin"
+
+export PATH=$TIZEN_CLI_PATH:$PATH

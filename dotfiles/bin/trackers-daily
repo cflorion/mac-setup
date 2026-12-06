@@ -7,8 +7,10 @@ set -euo pipefail
 URLS=(
   https://c411.org/
   https://digitalcore.club/
-  https://tr4ker.net/
+  https://gemini-tracker.org/
   https://v3x.club/
+  https://www.yggreborn.org/
+  https://zxxclub.com/
 )
 
 STATE_DIR="$HOME/.local/state/trackers-daily"
