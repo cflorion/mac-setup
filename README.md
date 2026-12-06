@@ -14,8 +14,31 @@ A single line to paste in Terminal:
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/cflorion/mac-setup/main/bootstrap.sh)"
 ```
 
-It installs the Command Line Tools + Homebrew, clones this repo into
-`~/code/mac-setup`, then runs `make install` (everything else).
+It asks whether this Mac is the **desktop** (home Mac) or a **laptop**,
+installs the Command Line Tools + Homebrew, clones this repo into
+`~/code/mac-setup`, then runs `make install` (everything else). A failed step
+does not stop the others: they are listed at the end, to re-run one by one.
+
+### Moving to a new Mac
+
+1. On the old Mac: `make secrets-export` packs SSH keys, signing keys and the
+   untracked `.env` files of `~/code` into an AES-256 encrypted disk image on
+   the Desktop (you choose its password). Machine-specific extra paths go in
+   `~/.config/mac-setup/secrets-extra.txt` (local, never committed).
+2. AirDrop the image to the new Mac. Never put it in iCloud Drive.
+3. On the new Mac: run the bootstrap line above, then
+   `make secrets-import`. Secrets of repos not cloned yet are skipped: clone
+   them, then run it again. Delete the image on both Macs afterwards.
+
+### Two Macs, one setup
+
+The repo is the single source of truth. When you install or remove an app on
+one Mac, put it in the `Brewfile` (or `apps-mas.sh`), commit, and run
+`make sync` on the other Mac. `make drift` lists what differs from the repo.
+
+The role file `~/.config/mac-setup/role` (`desktop` or `laptop`, set by the
+bootstrap or `make role ROLE=…`) keeps home-only jobs off the laptop: the
+Somneo sync, the daily trackers visit and the ~15 GB Ollama model.
 
 > Some settings require a manual step: they are printed in the terminal
 > with the `⚠️  Manual step:` marker.
@@ -27,9 +50,12 @@ It installs the Command Line Tools + Homebrew, clones this repo into
 ### Daily
 | Command | Effect |
 |---|---|
+| `make sync` | Pull the repo, apply it (`make update`), then show the drift |
 | `make update` | Fast update: Homebrew, Node, dotfiles, macOS settings |
-| `make backup` | Back up SSH keys before reformatting |
-| `make restore-ssh` | Restore SSH keys from the latest backup |
+| `make drift` | List apps installed here but not in the repo, and the reverse |
+| `make role ROLE=desktop\|laptop` | Set this Mac's role |
+| `make secrets-export` | Pack the secrets into an encrypted image for a new Mac |
+| `make secrets-import` | Restore them from that image (`DMG=…` to pick one) |
 
 ### Full install
 | Command | Effect |
@@ -52,10 +78,10 @@ It installs the Command Line Tools + Homebrew, clones this repo into
 | `make sketchybar` | Build and enable the optional SketchyBar menu bar |
 | `make disable-sketchybar` | Stop SketchyBar and its theme watcher without removing their config |
 | `make obsidian` | Copy the Obsidian theme and plugins into the vault |
-| `make pwa` | Recreate the Chrome PWA shortcuts (e.g. Google Chat) |
 | `make pwa-helium` | Create Helium app-window wrappers (links open in Helium) |
-| `make ollama` | Pull the Ollama models |
-| `make somneo-sleep-sync` | Mirror the iPhone Sleep wake time to a Philips Somneo |
+| `make ollama` | Pull the Ollama models (desktop only in `make install`) |
+| `make trackers` | Open the private trackers once a day (desktop only in `make install`) |
+| `make somneo-sleep-sync` | Mirror the iPhone Sleep wake time to a Philips Somneo (desktop only) |
 
 `make macos-<module>` modules:
 `finder` · `dock` · `keyboard` · `trackpad` · `mission-control` · `desktop` ·
@@ -138,8 +164,10 @@ mac-setup/
 ├── raycast.sh            # Raycast config
 ├── pwa.sh                # Recreates Chrome PWAs
 ├── pwa-helium.sh         # Creates Helium app-window wrappers
-├── backup.sh             # SSH key backup
-├── restore-ssh.sh        # SSH key restore
+├── run-steps.sh          # Runs install/update steps, keeps going, lists failures
+├── drift.sh              # Differences between this Mac and the repo
+├── secrets-export.sh     # Secrets -> encrypted disk image
+├── secrets-import.sh     # Encrypted disk image -> secrets
 │
 ├── macos/                # macOS settings, one file per domain
 │   ├── finder.sh         # Finder
@@ -178,7 +206,8 @@ mac-setup/
 └── CLAUDE.md             # Notes for the AI assistant working on this repo
 ```
 
-> The `backup/` folder (SSH keys) is gitignored.
+> Secrets never go into this public repo: they travel in the encrypted image
+> made by `make secrets-export`.
 
 ---
 

@@ -2,6 +2,12 @@
 # Env
 # -------
 
+# Homebrew's script installer does not put /opt/homebrew/bin on the PATH of a
+# fresh Mac, and everything below calls `brew --prefix`.
+if ! command -v brew >/dev/null 2>&1 && [ -x /opt/homebrew/bin/brew ]; then
+  eval "$(/opt/homebrew/bin/brew shellenv)"
+fi
+
 export PNPM_HOME="$HOME/Library/pnpm"
 export PATH="$HOME/.local/bin:$PNPM_HOME:$PATH"
 
@@ -88,27 +94,11 @@ function y() {
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
-# Enable programmable sdb completion features.
-if [ -f ~/.sdb/.sdb-completion.bash ]; then
- source ~/.sdb/.sdb-completion.bash
+# Tizen SDK (Samsung frame app): only when the SDK is installed on this Mac
+TIZEN_DATA="$HOME/.tizen-extension-platform/server/sdktools/data"
+if [ -d "$TIZEN_DATA" ]; then
+  [ -f "$HOME/.sdb/.sdb-completion.bash" ] && source "$HOME/.sdb/.sdb-completion.bash"
+  export INSTALLED_PATH="$TIZEN_DATA" TIZEN_SDK_ROOT="$TIZEN_DATA" TIZEN_SDK="$TIZEN_DATA"
+  export TIZEN_TOOLS_PATH="$TIZEN_DATA/tools" TIZEN_CLI_PATH="$TIZEN_DATA/tools/ide/bin"
+  export PATH="$TIZEN_CLI_PATH:$TIZEN_TOOLS_PATH:$TIZEN_DATA:$PATH"
 fi
-
-export INSTALLED_PATH="/Users/ion/.tizen-extension-platform/server/sdktools/data"
-
-export PATH=$INSTALLED_PATH:$PATH
-
-export TIZEN_SDK_ROOT="/Users/ion/.tizen-extension-platform/server/sdktools/data"
-
-export PATH=$TIZEN_SDK_ROOT:$PATH
-
-export TIZEN_SDK="/Users/ion/.tizen-extension-platform/server/sdktools/data"
-
-export PATH=$TIZEN_SDK:$PATH
-
-export TIZEN_TOOLS_PATH="/Users/ion/.tizen-extension-platform/server/sdktools/data/tools"
-
-export PATH=$TIZEN_TOOLS_PATH:$PATH
-
-export TIZEN_CLI_PATH="/Users/ion/.tizen-extension-platform/server/sdktools/data/tools/ide/bin"
-
-export PATH=$TIZEN_CLI_PATH:$PATH

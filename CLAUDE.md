@@ -9,10 +9,13 @@ When the user ask changes, the goal is to update this macOs setup repo.
 
 ## Key Commands
 
-- `make install` — Full setup for a new machine (brew, node, npm-global, link, disabled SketchyBar, obsidian, macos, raycast, mas, ollama, pwa-helium, eye-break, msga)
-- `make update` — Fast daily update (brew, node, link, macos, disabled SketchyBar)
-- `make backup` — Backup SSH keys before formatting
-- `make restore-ssh` — Restore SSH keys from most recent backup
+- `make install` — Full setup for a new machine (steps in `INSTALL_STEPS`, then mas last; desktop adds ollama, trackers, somneo-sleep-sync). Run by `run-steps.sh --sudo`: sudo is asked once and kept alive, a failed step does not stop the others, failures are listed at the end
+- `make update` — Fast daily update (brew, node, link, flashspace, macos, disabled SketchyBar; desktop adds somneo-sleep-sync)
+- `make sync` — Keep the two Macs alike: `git pull --ff-only`, `make update`, then `drift.sh`
+- `make drift` — Read-only report of what differs from the repo (Brewfile entries missing, brew packages and App Store apps not in the repo, apps in /Applications installed by hand)
+- `make role ROLE=desktop|laptop` — Write this Mac's role to `~/.config/mac-setup/role` (default when absent: laptop)
+- `make secrets-export` — Pack secrets (generic list in the script + `~/.config/mac-setup/secrets-extra.txt` + untracked `.env*`/`*.tfvars`/`*.p8`/`*.p12`… of the git repos in `~/code`, optionally keychain signing identities) into an AES-256 encrypted DMG on the Desktop. `make backup` is an alias
+- `make secrets-import [DMG=…]` — Restore that DMG without overwriting existing files; skips repos not cloned yet (re-run after cloning). `make restore-ssh` is an alias
 - `make link` — Symlink dotfiles only
 - `make brew` — Install Homebrew packages only
 - `make macos` — Apply all macOS defaults
@@ -31,7 +34,8 @@ When the user ask changes, the goal is to update this macOs setup repo.
 
 - **Makefile** — Orchestrates everything. `make install` is the entry point; individual targets can run independently.
 - **Brewfile** — Declarative list of brew formulae, casks, and taps.
-- **bootstrap.sh** — Curl-runnable first-time script: installs Xcode CLT, Homebrew, clones repo, runs `make install`.
+- **bootstrap.sh** — Curl-runnable first-time script: asks the machine role (or `MAC_ROLE=`), installs Xcode CLT (waits for the dialog), Homebrew, clones repo, runs `make install`.
+- **Machine roles** — Two Macs share this repo: the M1 Max at home (`desktop`) and a MacBook Pro (`laptop`). Home-only targets (`DESKTOP_STEPS`: Somneo, trackers, the Ollama model) run only on the desktop. Anything else installed on one Mac belongs in the Brewfile so `make sync` brings it to the other. The repo is public: never commit secrets, hostnames or machine-specific secret paths (those go in the local `secrets-extra.txt`).
 - **macos-defaults.sh** — Runner that sources all modules from `macos/`. Some settings require manual steps (logged to stdout).
 - **macos/** — Individual `defaults write` modules: `finder.sh`, `dock.sh`, `keyboard.sh`, `trackpad.sh`, `mission-control.sh`, `desktop.sh`, `control-center.sh`, `pointer.sh`.
 - **raycast.sh** — Disables Spotlight shortcuts (freeing Cmd+Space for Raycast), opens extension install URLs, imports the newest Raycast `*.rayconfig` export. Raycast commands bound to keys are **not** in that export: they are AeroSpace bindings in `aerospace.toml` running `open raycast://extensions/…` deeplinks (Meh+I → GitHub *My Issues*; Meh+N → GitHub *Search Issues* prefilled via `fallbackText` with `cflorion/chezion#81`, the "NEXT" issue, which that command resolves to the single issue). Raycast shows "Request to run …" the first time a command is triggered from outside Raycast: answer *Always Run Command* once per command.
@@ -66,7 +70,7 @@ When the user ask changes, the goal is to update this macOs setup repo.
 - All shell scripts use `set -euo pipefail`.
 - Manual steps that can't be automated are echoed to stdout as reminders.
 - The repo lives at `~/code/mac-setup`.
-- Backup directory (`backup/`) is gitignored and contains SSH key snapshots.
+- Secrets travel only in the encrypted DMG made by `secrets-export.sh` (AirDrop, never iCloud). The legacy `backup/` directory stays gitignored.
 - Sketchybar is disabled by default, but its Lua config is preserved. It has C event providers (`helpers/event_providers/`) that compile via `make` — run `make sketchybar` to rebuild and re-enable it after changes.
 - macOS defaults modules are sourced (not executed) by `macos-defaults.sh`, so they don't need their own shebang or `set -euo pipefail`.
 - The `npm-global` target installs global packages via **pnpm** (`PNPM_HOME=~/Library/pnpm`), despite its name.

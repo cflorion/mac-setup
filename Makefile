@@ -4,18 +4,58 @@ OBSIDIAN_VAULT := $(HOME)/Library/Mobile Documents/iCloud~md~obsidian/Documents/
 
 UHK_AGENT_DIR := $(HOME)/Library/Application Support/uhk-agent
 
-.PHONY: all install update link brew fuji-webcam open-pdf-studio npm-global mas macos node raycast backup restore-ssh flashspace sketchybar disable-sketchybar obsidian ollama pwa-helium uhk-backup wezterm trackers eye-break msga somneo-sleep-sync \
+# This Mac's role, read from a local file written by bootstrap.sh or `make role`:
+#   desktop  the M1 Max at home: also runs the home-only jobs below
+#   laptop   the travelling Mac (default): skips them
+ROLE_FILE := $(HOME)/.config/mac-setup/role
+ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
+
+# Steps of `make install`, run in order by run-steps.sh, which keeps going when
+# one fails and lists the failures at the end. mas comes last: it needs a manual
+# App Store sign-in and downloads Xcode (several GB).
+INSTALL_STEPS := brew fuji-webcam open-pdf-studio node npm-global link flashspace disable-sketchybar obsidian macos raycast pwa-helium wezterm eye-break msga
+UPDATE_STEPS := brew node link flashspace macos disable-sketchybar
+# Home-only: one Somneo and one daily tracker visit are enough, and the Ollama
+# model weighs about 15 GB.
+DESKTOP_STEPS := ollama trackers somneo-sleep-sync
+
+ifeq ($(ROLE),desktop)
+INSTALL_STEPS += $(DESKTOP_STEPS)
+UPDATE_STEPS += somneo-sleep-sync
+endif
+
+.PHONY: all install update sync drift role link brew fuji-webcam open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import flashspace sketchybar disable-sketchybar obsidian ollama pwa-helium uhk-backup wezterm trackers eye-break msga somneo-sleep-sync \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
 all: install
 
-# Full setup for a new machine
-install: brew fuji-webcam open-pdf-studio node npm-global link flashspace disable-sketchybar obsidian macos raycast mas ollama pwa-helium wezterm trackers eye-break msga somneo-sleep-sync
-	@echo "==> Setup complete!"
+# Full setup for a new machine (asks for the sudo password once)
+install:
+	@echo "==> Installing a $(ROLE) Mac"
+	@./run-steps.sh --sudo "Setup" $(INSTALL_STEPS) mas
 
 # Fast update for daily use
-update: brew node link flashspace macos disable-sketchybar somneo-sleep-sync
-	@echo "==> Updates applied!"
+update:
+	@./run-steps.sh "Update" $(UPDATE_STEPS)
+
+# Keep both Macs alike: pull the repo, apply it, then report what differs.
+# Re-invokes make so a pulled Makefile is the one that runs.
+sync:
+	@echo "==> Pulling mac-setup..."
+	@git pull --ff-only || echo "  ⚠️  Pull skipped (local changes or diverged branch); applying the current checkout."
+	@$(MAKE) --no-print-directory update
+	@./drift.sh
+
+# Read-only report: apps installed here but not in the repo, and the reverse
+drift:
+	@./drift.sh
+
+# Set this Mac's role: make role ROLE=desktop | make role ROLE=laptop
+role:
+	@case "$(ROLE)" in desktop|laptop) ;; *) echo "ROLE must be desktop or laptop" >&2; exit 1;; esac
+	@mkdir -p "$(dir $(ROLE_FILE))"
+	@echo "$(ROLE)" > "$(ROLE_FILE)"
+	@echo "==> This Mac is now a $(ROLE) Mac ($(ROLE_FILE))"
 
 brew:
 	@echo "==> Installing from Brewfile..."
@@ -31,13 +71,17 @@ fuji-webcam:
 		sudo installer -pkg installers/XWebcamIns220.pkg -target /; \
 	fi
 
-# Install Open PDF Studio — no Homebrew cask; downloads latest DMG from GitHub releases.
+# Install Open PDF Studio — no Homebrew cask; downloads the latest DMG from GitHub
+# releases through the public API (no gh sign-in needed on a fresh Mac).
 open-pdf-studio:
 	@if [ -d "/Applications/Open PDF Studio.app" ]; then \
 		echo "==> Open PDF Studio already installed, skipping"; \
 	else \
 		echo "==> Downloading Open PDF Studio..."; \
-		gh release download --repo OpenAEC-Foundation/open-pdf-studio --pattern "*universal.dmg" --output /tmp/open-pdf-studio.dmg --clobber; \
+		url=$$(curl -fsSL https://api.github.com/repos/OpenAEC-Foundation/open-pdf-studio/releases/latest \
+			| jq -r '.assets[] | select(.name | endswith("universal.dmg")) | .browser_download_url' | head -1); \
+		[ -n "$$url" ] || { echo "  No universal DMG in the latest release"; exit 1; }; \
+		curl -fsSL "$$url" -o /tmp/open-pdf-studio.dmg; \
 		VOLUME=$$(hdiutil attach /tmp/open-pdf-studio.dmg -nobrowse | tail -1 | awk '{print $$NF}'); \
 		cp -r "$$VOLUME/Open PDF Studio.app" /Applications/; \
 		hdiutil detach "$$VOLUME" -quiet; \
@@ -153,6 +197,13 @@ link:
 		if [ "$$name" = "zed" ] || [ "$$name" = "sublime-text" ] || [ "$$name" = "obsidian" ]; then \
 			continue; \
 		elif [ "$$name" = "bin" ]; then \
+			if [ -d "$(HOME)/.local/bin" ] && [ ! -L "$(HOME)/.local/bin" ]; then \
+				echo "  Moving the existing $(HOME)/.local/bin aside to $(HOME)/.local/bin.bak"; \
+				mv "$(HOME)/.local/bin" "$(HOME)/.local/bin.bak"; \
+				if [ -L "$(HOME)/.local/bin.bak/claude" ] && [ ! -e "$$dir/claude" ]; then \
+					cp -P "$(HOME)/.local/bin.bak/claude" "$$dir/claude"; \
+				fi; \
+			fi; \
 			echo "  Linking $$dir -> $(HOME)/.local/bin"; \
 			ln -sfnv "$$dir" "$(HOME)/.local/bin"; \
 		else \
@@ -304,6 +355,8 @@ pwa-helium:
 # Pull Ollama models
 ollama:
 	@echo "==> Pulling Ollama models..."
+	@brew services start ollama >/dev/null 2>&1 || true
+	@for _ in 1 2 3 4 5 6 7 8 9 10; do ollama list >/dev/null 2>&1 && break; sleep 1; done
 	@ollama list | grep -q mistral-small3.2 || ollama pull mistral-small3.2 || true
 
 # Snapshot the live UHK Agent user-config into the repo (re-imported manually via Agent)
@@ -317,10 +370,15 @@ uhk-backup:
 		echo "  No UHK Agent config found (open UHK Agent at least once first)"; \
 	fi
 
-# Backup SSH keys before formatting
-backup:
-	@bash ./backup.sh
+# Pack the secrets a new Mac cannot regenerate (SSH keys, signing keys, untracked
+# .env files...) into an encrypted disk image to AirDrop to the other Mac.
+secrets-export:
+	@./secrets-export.sh
 
-# Restore SSH keys from most recent backup
-restore-ssh:
-	@bash ./restore-ssh.sh
+# Restore them on the other Mac: make secrets-import [DMG=~/Downloads/mac-secrets-….dmg]
+secrets-import:
+	@./secrets-import.sh $(DMG)
+
+# Former names, kept so old habits still work
+backup: secrets-export
+restore-ssh: secrets-import

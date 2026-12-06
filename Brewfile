@@ -7,6 +7,7 @@ tap "punarinta/msga"
 
 # --- Dev tools ---
 brew "git"
+brew "git-lfs"
 brew "git-delta"
 brew "gh"
 brew "neovim"
@@ -54,6 +55,7 @@ brew "asmvik/formulae/skhd"
 # --- AI ---
 brew "opencode"
 brew "herdr"
+brew "ollama"
 
 # --- Dev apps ---
 cask "visual-studio-code"
@@ -86,7 +88,7 @@ cask "obsidian"
 cask "antinote"
 cask "notion"
 cask "notion-calendar"
-cask "linear"
+cask "linear-linear"
 cask "figma"
 cask "pdf-expert"
 cask "skim"
@@ -115,7 +117,7 @@ cask "sf-symbols"
 cask "stats"
 cask "finicky"
 cask "protonvpn"
-cask "tailscale"
+cask "tailscale-app"
 
 # --- Fonts ---
 cask "font-jetbrains-mono-nerd-font"
