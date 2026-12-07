@@ -109,12 +109,14 @@ ensure_template() {
   local archive
   archive=$(mktemp -d)
   log "downloading the GitHub Actions runner (actions/runner, osx-arm64)"
+  # Each step checked by hand: this runs in a retry loop, where set -e is off.
   gh release download --repo actions/runner --pattern 'actions-runner-osx-arm64-*.tar.gz' \
-    --dir "$archive"
+    --dir "$archive" || return 1
   rm -rf "$template.new"
   mkdir -p "$template.new"
-  tar -xzf "$archive"/actions-runner-osx-arm64-*.tar.gz -C "$template.new"
+  tar -xzf "$archive"/actions-runner-osx-arm64-*.tar.gz -C "$template.new" || return 1
   rm -rf "$archive"
+  [[ -x "$template.new/run.sh" ]] || return 1
   printf 'LANG=en_US.UTF-8\nLC_ALL=en_US.UTF-8\n' >"$template.new/.env"
   printf '%s\n' "$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
     >"$template.new/.path"
@@ -257,9 +259,15 @@ run() {
   command -v jq >/dev/null || fail 'jq is missing'
   mkdir -p "$state/slots" "$state/jobs" "$state/runnerbar" "$log_dir"
   rm -f "$state"/slots/* "$state"/jobs/*
-  ensure_template
 
-  trap 'release_idle; kill $(jobs -p) 2>/dev/null; exit 0' TERM INT
+  # Nothing to download while off (a fresh laptop may not have gh signed in
+  # yet): wait for the first switch to on, and retry quietly on failure.
+  until [[ "$(mode)" == on ]] && ensure_template; do
+    write_states
+    sleep 15
+  done
+
+  trap 'release_idle; keep_awake 0; kill $(jobs -p) 2>/dev/null; exit 0' TERM INT
   local id scope slots labels n
   while read -r id scope slots labels; do
     [[ "$slots" =~ ^[0-9]+$ ]] || continue
@@ -278,9 +286,25 @@ run() {
       [[ "$last_mode" == off ]] && release_idle
     fi
     write_states
+    keep_awake "$(find "$state/jobs" -name '*.json' | wc -l | tr -d ' ')"
     sleep "$beat_seconds" &
     wait "$!"
   done
+}
+
+# While a job runs, the Mac must not go to idle sleep (caffeinate -i). Held
+# by the service, not by the job: the runner kills processes a job leaves.
+keep_awake() {
+  local busy=$1 pid_file="$state/caffeinate.pid" pid
+  pid=$(cat "$pid_file" 2>/dev/null || true)
+  if ((busy > 0)); then
+    [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && return 0
+    caffeinate -i &
+    printf '%s\n' "$!" >"$pid_file"
+  elif [[ -n "$pid" ]]; then
+    kill "$pid" 2>/dev/null || true
+    rm -f "$pid_file"
+  fi
 }
 
 register_runnerbar() {

@@ -30,6 +30,7 @@ DEFAULT_PATHS=(
   .private_keys
   .local/share/atuin/key
   SamsungCertificate
+  .config/mac-setup/runners.conf
 )
 
 umask 077
