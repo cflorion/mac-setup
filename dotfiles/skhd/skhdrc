@@ -15,9 +15,7 @@ cmd + ctrl + alt + shift - a : app-fullscreen com.apple.iCal
 cmd + ctrl + alt + shift - b : app-fullscreen com.apple.Safari
 cmd + ctrl + alt + shift - y : app-fullscreen com.sertacozercan.Kaset
 cmd + ctrl + alt + shift - n : app-fullscreen com.apple.Notes
-
-# Yazi is a WezTerm window, not a separate application: focus its pane or open one.
-cmd + ctrl + alt + shift - f : yazi-focus-or-open
+cmd + ctrl + alt + shift - f : app-fullscreen com.apple.finder
 
 # Raycast GitHub commands — Meh
 ctrl + alt + shift - i : open "raycast://extensions/raycast/github/my-issues"

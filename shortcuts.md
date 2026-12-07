@@ -44,7 +44,7 @@ Each camera key shows one source and hides the others in one shot.
 | Shortcut | App |
 |---|---|
 | Hyper+W | WezTerm |
-| Hyper+F | yazi (Files) |
+| Hyper+F | Finder (Files) |
 | Hyper+M | Superhuman (Mail) |
 | Hyper+P | KissMail |
 | Hyper+S | msga |

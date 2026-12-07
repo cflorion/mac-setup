@@ -124,7 +124,7 @@ raycast:
 	@bash ./raycast.sh
 
 # skhd runs the global shortcuts of dotfiles/skhd/skhdrc: Hyper+letter opens an
-# app filling the screen (app-fullscreen), Yazi, Raycast GitHub commands. Needs
+# app filling the screen (app-fullscreen, Hyper+F = Finder), Raycast GitHub commands. Needs
 # Accessibility access on first start. FlashSpace, which held Hyper+letter until
 # 2026-12-07, is stopped here if it is still around.
 skhd: link
