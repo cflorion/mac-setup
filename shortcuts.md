@@ -55,6 +55,7 @@ Each camera key shows one source and hides the others in one shot.
 | Hyper+R | Reminders |
 | Hyper+A | Calendar (Agenda) |
 | Hyper+B | Safari (Browser) |
+| Hyper+G | ChatGPT |
 | Hyper+Y | Kaset (YouTube Music) |
 | Hyper+N | Apple Notes |
 

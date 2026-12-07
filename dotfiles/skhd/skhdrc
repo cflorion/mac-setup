@@ -13,6 +13,7 @@ cmd + ctrl + alt + shift - l : app-fullscreen com.linear
 cmd + ctrl + alt + shift - r : app-fullscreen com.apple.reminders
 cmd + ctrl + alt + shift - a : app-fullscreen com.apple.iCal
 cmd + ctrl + alt + shift - b : app-fullscreen com.apple.Safari
+cmd + ctrl + alt + shift - g : app-fullscreen com.openai.codex
 cmd + ctrl + alt + shift - y : app-fullscreen com.sertacozercan.Kaset
 cmd + ctrl + alt + shift - n : app-fullscreen com.apple.Notes
 cmd + ctrl + alt + shift - f : app-fullscreen com.apple.finder
