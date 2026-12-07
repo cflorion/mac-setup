@@ -73,6 +73,7 @@ Somneo sync and the daily trackers visit.
 | `make macos` | Apply all macOS settings |
 | `make macos-<module>` | Apply a single setting (see the list below) |
 | `make raycast` | Configure Raycast (frees Cmd+Space, imports the config) |
+| `make flashspace` | Start FlashSpace: Hyper+letter shows one app, filling the screen |
 | `make skhd` | (Re)start skhd, the global shortcuts of `dotfiles/skhd/skhdrc` |
 | `make trackers` | Open the private trackers once a day (desktop only in `make install`) |
 | `make somneo-sleep-sync` | Mirror the iPhone Sleep wake time to a Philips Somneo (desktop only) |
@@ -152,6 +153,7 @@ mac-setup/
 │   ├── .finicky.js       # → ~/            (link router to browsers)
 │   ├── nvim/             # → ~/.config/nvim/    (Neovim / LazyVim)
 │   ├── wezterm/          # → ~/.config/wezterm/ (terminal)
+│   ├── flashspace/       # → ~/.config/flashspace/ (Hyper+letter app workspaces)
 │   ├── skhd/             # → ~/.config/skhd/ (global hotkeys)
 │   ├── karabiner/        # → ~/.config/karabiner/ (key remaps, e.g. Hyper)
 │   ├── atuin/ lazygit/ zed/ starship.toml …

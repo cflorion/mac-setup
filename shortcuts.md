@@ -39,6 +39,37 @@ Each camera key shows one source and hides the others in one shot.
 
 ---
 
+## FlashSpace — one app per workspace
+
+| Shortcut | Action |
+|---|---|
+| Hyper+← / → | Previous / next workspace |
+| Option+Tab | Workspace switcher |
+
+| Shortcut | App |
+|---|---|
+| Hyper+W | WezTerm |
+| Hyper+F | yazi (Files, skhd) |
+| Hyper+M | Superhuman (Mail) |
+| Hyper+P | KissMail |
+| Hyper+S | msga |
+| Hyper+D | WhatsApp |
+| Hyper+H | Messages |
+| Hyper+C | Claude |
+| Hyper+L | Linear |
+| Hyper+R | Reminders |
+| Hyper+A | Calendar (Agenda) |
+| Hyper+B | Safari (Browser) |
+| Hyper+Y | Kaset (YouTube Music) |
+| Hyper+N | Apple Notes |
+
+Each workspace holds one application; switching hides the previous one and
+`flashspace-maximize` fills the screen with the new one's window, without macOS
+native fullscreen (no extra Spaces). Hyper+F is an skhd command because Yazi is a
+WezTerm window, not an application.
+
+---
+
 ## Links — Finicky
 
 Finicky is the default browser: it sends every link to Safari.

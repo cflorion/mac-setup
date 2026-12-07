@@ -111,6 +111,7 @@ cask "plezy"
 cask "ladybird"
 
 # --- Keyboard & display ---
+cask "flashspace"
 cask "karabiner-elements"
 
 # --- Utilities ---
