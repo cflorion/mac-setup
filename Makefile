@@ -10,7 +10,7 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga
+INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga runnerbar runners
 UPDATE_STEPS := brew node link skhd macos
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
@@ -21,6 +21,7 @@ UPDATE_STEPS += somneo-sleep-sync
 endif
 
 .PHONY: all install update sync drift role link brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync \
+	runnerbar runners runners-on runners-off runners-status \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
 all: install
@@ -204,6 +205,43 @@ trackers:
 
 # Build the EyeBreak menu-bar app (20-20-20 eye breaks) into ~/Applications
 # and start it at login. Needs only the Xcode Command Line Tools (swiftc).
+# RunnerBar (cflorion/runnerbar): ONE menu-bar app + floating badge for every
+# GitHub Actions runner on this Mac. Each producer registers a source in
+# ~/.runnerbar/sources.d; the old one-app-per-project agents are removed.
+RUNNERBAR_DIR := $(HOME)/code/runnerbar
+OLD_RUNNERBARS := com.chezion.runnerbar io.github.cflorion.boox-linux.runnerbar dev.runnerbar.app
+runnerbar:
+	@echo "==> Installing RunnerBar (one app for every project's runners)..."
+	@[ -d "$(RUNNERBAR_DIR)/.git" ] || gh repo clone cflorion/runnerbar "$(RUNNERBAR_DIR)"
+	@git -C "$(RUNNERBAR_DIR)" pull --ff-only -q || true
+	@for old in $(OLD_RUNNERBARS); do \
+		launchctl bootout gui/$$(id -u)/$$old 2>/dev/null || true; \
+		/bin/rm -f "$(HOME)/Library/LaunchAgents/$$old.plist"; \
+	done
+	@RUNNERBAR_LAUNCHD_LABEL=io.github.cflorion.runnerbar RUNNERBAR_NAME=Runners RUNNERBAR_LANGUAGE=fr \
+		"$(RUNNERBAR_DIR)/scripts/runnerbar.sh" install
+	@# Chezion's own pool (desktop only, from the chezion repo) keeps its state file.
+	@if [ -f "$(HOME)/.chezion/mac-runners/scripts/runnerbar-control.sh" ]; then \
+		"$(RUNNERBAR_DIR)/scripts/runnerbar.sh" register chezion Chezion \
+			"$(HOME)/.chezion/vue-runners.json" "$(HOME)/.chezion/mac-runners/scripts/runnerbar-control.sh"; \
+	fi
+
+# runner-pool: just-in-time GitHub Actions runners for the organisations and
+# repositories listed in the local ~/.config/mac-setup/runners.conf. On by
+# default on the desktop, off on the laptop (runners-on / RunnerBar to start).
+runners:
+	@echo "==> Installing runner-pool..."
+	@bash ./runners/runner-pool.sh install
+
+runners-on:
+	@bash ./runners/runner-pool.sh on
+
+runners-off:
+	@bash ./runners/runner-pool.sh off
+
+runners-status:
+	@bash ./runners/runner-pool.sh status
+
 eye-break:
 	@echo "==> Building EyeBreak..."
 	@bash ./apps/eye-break/build.sh

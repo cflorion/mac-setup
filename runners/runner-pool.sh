@@ -1,0 +1,378 @@
+#!/usr/bin/env bash
+# runner-pool — one service for every GitHub Actions runner on this Mac.
+#
+# Each line of ~/.config/mac-setup/runners.conf (local, never committed: the
+# repo is public) declares a group of slots:
+#
+#   ID  SCOPE                      SLOTS  LABELS
+#   kissapps-mac  org:acme         1      acme-mac
+#   widgets       repo:me/widgets  2      widgets-mac,xcode
+#
+# SCOPE is org:NAME (one runner serves every repository of the organisation)
+# or repo:OWNER/NAME (personal repositories cannot share runners). Every slot
+# registers a just-in-time runner, takes exactly one job, then registers a new
+# one: a runner never sits idle long enough for GitHub to delete it, and
+# nothing has to be re-configured when a repository moves.
+#
+# Each runner also gets the labels self-hosted, macOS, ARM64 and mac-ROLE
+# (mac-desktop / mac-laptop). Jobs run natively on the Mac, as this user.
+#
+#   install     write the LaunchAgent, register the groups in RunnerBar, start
+#   uninstall   stop, remove idle registrations, remove the LaunchAgent
+#   status      what is on, what runs
+#   on | off    take jobs on this Mac or not (off lets running jobs finish)
+#   control     RunnerBar adapter: control pause|resume
+#   run         what launchd runs
+#   hook        job started/completed hook, called by the runner
+#
+# Default mode: on for the desktop, off for the laptop (role file of
+# `make role`). The laptop is turned on from RunnerBar or `make runners-on`.
+set -euo pipefail
+
+export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+
+readonly label=io.github.cflorion.runner-pool
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly here
+readonly self="$here/runner-pool.sh"
+readonly config_dir="$HOME/.config/mac-setup"
+readonly conf="$config_dir/runners.conf"
+readonly role_file="$config_dir/role"
+readonly data="$HOME/.local/share/runner-pool"
+readonly template="$data/template"
+readonly slots_dir="$data/slots"
+readonly state="$HOME/.local/state/runner-pool"
+readonly mode_file="$state/mode"
+readonly plist="$HOME/Library/LaunchAgents/${label}.plist"
+readonly log_dir="$HOME/Library/Logs/runner-pool"
+readonly runnerbar_repo="$HOME/code/runnerbar"
+readonly beat_seconds=5
+
+fail() {
+  printf 'runner-pool: %s\n' "$1" >&2
+  exit 1
+}
+
+log() {
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"
+}
+
+role() {
+  local value
+  value=$(cat "$role_file" 2>/dev/null || true)
+  [[ "$value" == desktop ]] && printf 'desktop' || printf 'laptop'
+}
+
+mode() {
+  local value
+  value=$(cat "$mode_file" 2>/dev/null || true)
+  case "$value" in
+    on | off) printf '%s' "$value" ;;
+    *) [[ "$(role)" == desktop ]] && printf 'on' || printf 'off' ;;
+  esac
+}
+
+set_mode() {
+  mkdir -p "$state"
+  printf '%s\n' "$1" >"$mode_file"
+}
+
+# Groups from the config: "ID SCOPE SLOTS LABELS" per line, comments skipped.
+groups() {
+  [[ -f "$conf" ]] || return 0
+  awk '!/^[[:space:]]*(#|$)/ { print $1, $2, $3, ($4 == "" ? "-" : $4) }' "$conf"
+}
+
+api_base() {
+  case "$1" in
+    org:*) printf 'orgs/%s/actions/runners' "${1#org:}" ;;
+    repo:*) printf 'repos/%s/actions/runners' "${1#repo:}" ;;
+    *) return 1 ;;
+  esac
+}
+
+actions_url() {
+  case "$1" in
+    org:*) printf 'https://github.com/organizations/%s/settings/actions/runners' "${1#org:}" ;;
+    repo:*) printf 'https://github.com/%s/actions' "${1#repo:}" ;;
+  esac
+}
+
+# Runner names are ROLE-ID-N-TIMESTAMP; a slot is ROLE-ID-N.
+slot_of() {
+  printf '%s' "${1%-*}"
+}
+
+# The official runner, unpacked once; each slot is an APFS clone of it.
+ensure_template() {
+  [[ -x "$template/run.sh" ]] && return 0
+  local archive
+  archive=$(mktemp -d)
+  log "downloading the GitHub Actions runner (actions/runner, osx-arm64)"
+  gh release download --repo actions/runner --pattern 'actions-runner-osx-arm64-*.tar.gz' \
+    --dir "$archive"
+  rm -rf "$template.new"
+  mkdir -p "$template.new"
+  tar -xzf "$archive"/actions-runner-osx-arm64-*.tar.gz -C "$template.new"
+  rm -rf "$archive"
+  printf 'LANG=en_US.UTF-8\nLC_ALL=en_US.UTF-8\n' >"$template.new/.env"
+  printf '%s\n' "$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
+    >"$template.new/.path"
+  mv "$template.new" "$template"
+}
+
+slot_dir() {
+  local dir="$slots_dir/$1"
+  if [[ ! -x "$dir/run.sh" ]]; then
+    mkdir -p "$slots_dir"
+    cp -cR "$template" "$dir" 2>/dev/null || cp -R "$template" "$dir"
+  fi
+  printf '%s' "$dir"
+}
+
+delete_runner() {
+  local scope=$1 id=$2 base
+  base=$(api_base "$scope") || return 1
+  gh api -X DELETE "$base/$id" >/dev/null 2>&1
+}
+
+# One slot: register a just-in-time runner, let it take one job, repeat.
+slot_loop() {
+  local id=$1 scope=$2 n=$3 labels=$4
+  local slot base dir response runner_id jit name
+  slot="$(role)-${id}-${n}"
+  base=$(api_base "$scope") || {
+    log "$id: unknown scope $scope (org:NAME or repo:OWNER/NAME)"
+    return 0
+  }
+  dir=$(slot_dir "$slot")
+
+  local args=(-f "labels[]=self-hosted" -f "labels[]=macOS" -f "labels[]=ARM64"
+    -f "labels[]=mac-$(role)")
+  local extra
+  if [[ "$labels" != - ]]; then
+    IFS=, read -r -a extra <<<"$labels"
+    for l in "${extra[@]}"; do args+=(-f "labels[]=$l"); done
+  fi
+
+  while true; do
+    if [[ "$(mode)" != on ]]; then
+      sleep 10
+      continue
+    fi
+    name="${slot}-$(date +%s)"
+    if ! response=$(gh api -X POST "$base/generate-jitconfig" -f "name=$name" \
+      -F runner_group_id=1 -f work_folder=_work "${args[@]}" 2>&1); then
+      log "$slot: GitHub refused the registration: ${response//$'\n'/ }"
+      printf '%s\n' "$response" | head -c 300 >"$state/slots/$slot.error"
+      sleep 60
+      continue
+    fi
+    rm -f "$state/slots/$slot.error"
+    runner_id=$(jq -r '.runner.id' <<<"$response")
+    jit=$(jq -r '.encoded_jit_config' <<<"$response")
+    printf '%s %s\n' "$runner_id" "$scope" >"$state/slots/$slot.runner"
+
+    (
+      cd "$dir"
+      export ACTIONS_RUNNER_HOOK_JOB_STARTED="$here/hook-job-started.sh"
+      export ACTIONS_RUNNER_HOOK_JOB_COMPLETED="$here/hook-job-completed.sh"
+      exec ./run.sh --jitconfig "$jit"
+    ) >>"$log_dir/$slot.log" 2>&1 &
+    printf '%s\n' "$!" >"$state/slots/$slot.pid"
+    wait "$!" || log "$slot: runner exited with $?"
+    rm -f "$state/slots/$slot.runner" "$state/slots/$slot.pid" "$state/jobs/$slot.json"
+    sleep 2
+  done
+}
+
+# Called by the runner (via the two hook wrappers) with GITHUB_* set.
+hook() {
+  local event=$1 slot
+  slot=$(slot_of "${RUNNER_NAME:?}")
+  mkdir -p "$state/jobs"
+  if [[ "$event" == started ]]; then
+    local url="${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+    jq -n -c --arg name "${GITHUB_JOB:-job}" \
+      --arg workflow "${GITHUB_REPOSITORY#*/} · ${GITHUB_WORKFLOW:-}" \
+      --arg url "$url" --arg started "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      '{name: $name, workflow: $workflow, url: $url, started_at: $started}' \
+      >"$state/jobs/$slot.json.new"
+    mv -f "$state/jobs/$slot.json.new" "$state/jobs/$slot.json"
+  else
+    rm -f "$state/jobs/$slot.json"
+  fi
+}
+
+# One RunnerBar state file per group, rewritten every few seconds.
+write_states() {
+  local id scope slots labels online busy status jobs slot n file
+  while read -r id scope slots labels; do
+    online=0
+    busy=0
+    jobs='[]'
+    for ((n = 1; n <= slots; n++)); do
+      slot="$(role)-${id}-${n}"
+      [[ -f "$state/slots/$slot.runner" ]] && online=$((online + 1))
+      if [[ -f "$state/jobs/$slot.json" ]]; then
+        busy=$((busy + 1))
+        jobs=$(jq -c --slurpfile job "$state/jobs/$slot.json" '. + $job' <<<"$jobs")
+      fi
+    done
+    if [[ "$(mode)" != on ]]; then
+      status=paused
+    elif ((online == 0)); then
+      status=degraded
+    else
+      status=running
+    fi
+    file="$state/runnerbar/$id.json"
+    jq -n -c --arg status "$status" --arg updated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+      --argjson total "$slots" --argjson busy "$busy" --argjson jobs "$jobs" \
+      --arg name "${scope#*:}" --arg url "$(actions_url "$scope")" \
+      '{schema_version: 1, updated_at: $updated, service: {status: $status},
+        capacity: {total: $total, busy: ([$busy, $total] | min)},
+        repository: {name: $name, actions_url: $url}, jobs: $jobs}' >"$file.new"
+    mv -f "$file.new" "$file"
+  done < <(groups)
+}
+
+# Off: idle runners are unregistered at once; busy ones finish their job.
+release_idle() {
+  local file slot runner_id scope pid
+  for file in "$state"/slots/*.runner; do
+    [[ -f "$file" ]] || continue
+    slot=$(basename "$file" .runner)
+    [[ -f "$state/jobs/$slot.json" ]] && continue
+    read -r runner_id scope <"$file"
+    delete_runner "$scope" "$runner_id" || true
+    pid=$(cat "$state/slots/$slot.pid" 2>/dev/null || true)
+    [[ -n "$pid" ]] && pkill -TERM -P "$pid" 2>/dev/null || true
+    [[ -n "$pid" ]] && kill -TERM "$pid" 2>/dev/null || true
+  done
+}
+
+run() {
+  command -v gh >/dev/null || fail 'gh is missing'
+  command -v jq >/dev/null || fail 'jq is missing'
+  mkdir -p "$state/slots" "$state/jobs" "$state/runnerbar" "$log_dir"
+  rm -f "$state"/slots/* "$state"/jobs/*
+  ensure_template
+
+  trap 'release_idle; kill $(jobs -p) 2>/dev/null; exit 0' TERM INT
+  local id scope slots labels n
+  while read -r id scope slots labels; do
+    [[ "$slots" =~ ^[0-9]+$ ]] || continue
+    for ((n = 1; n <= slots; n++)); do
+      slot_loop "$id" "$scope" "$n" "$labels" &
+    done
+    log "$id: $slots slot(s) on $scope"
+  done < <(groups)
+
+  local last_mode
+  last_mode=$(mode)
+  while true; do
+    if [[ "$(mode)" != "$last_mode" ]]; then
+      last_mode=$(mode)
+      log "mode: $last_mode"
+      [[ "$last_mode" == off ]] && release_idle
+    fi
+    write_states
+    sleep "$beat_seconds" &
+    wait "$!"
+  done
+}
+
+register_runnerbar() {
+  local id scope slots labels register="$runnerbar_repo/scripts/runnerbar.sh"
+  [[ -x "$register" ]] || {
+    printf 'RunnerBar not found in %s: run make runnerbar\n' "$runnerbar_repo"
+    return 0
+  }
+  # Drop groups that left the config, then (re)declare the current ones.
+  local source
+  for source in "$HOME"/.runnerbar/sources.d/runner-pool-*.json; do
+    [[ -f "$source" ]] && rm -f "$source"
+  done
+  while read -r id scope slots labels; do
+    "$register" register "runner-pool-$id" "$id" "$state/runnerbar/$id.json" "$here/runnerbar-control.sh"
+  done < <(groups)
+}
+
+install() {
+  [[ -f "$conf" ]] || {
+    mkdir -p "$config_dir"
+    cp "$here/runners.conf.example" "$conf"
+    printf 'Created %s from the example: list your organisations and repositories there.\n' "$conf"
+  }
+  mkdir -p "$(dirname "$plist")" "$log_dir" "$state/runnerbar"
+  sed -e "s|__HOME__|$HOME|g" -e "s|__SCRIPT__|$self|g" \
+    "$here/../launchd/${label}.plist" >"$plist"
+  plutil -lint "$plist" >/dev/null
+  launchctl bootout "gui/$(id -u)/${label}" 2>/dev/null || true
+  for _ in {1..50}; do
+    launchctl print "gui/$(id -u)/${label}" >/dev/null 2>&1 || break
+    sleep 0.1
+  done
+  launchctl bootstrap "gui/$(id -u)" "$plist"
+  register_runnerbar
+  printf 'runner-pool started (%s, mode %s).\n' "$(role)" "$(mode)"
+  [[ "$(mode)" == on ]] || printf 'Turn it on with: make runners-on (or from RunnerBar)\n'
+}
+
+uninstall() {
+  launchctl bootout "gui/$(id -u)/${label}" 2>/dev/null || true
+  release_idle
+  rm -f "$plist" "$HOME"/.runnerbar/sources.d/runner-pool-*.json
+  printf 'runner-pool removed (runners in %s kept).\n' "$data"
+}
+
+status() {
+  printf 'Mac: %s, mode %s, service %s\n' "$(role)" "$(mode)" \
+    "$(launchctl print "gui/$(id -u)/${label}" >/dev/null 2>&1 && echo loaded || echo 'not loaded')"
+  local id scope slots labels n slot
+  while read -r id scope slots labels; do
+    printf '%s (%s, labels %s):\n' "$id" "$scope" "$labels"
+    for ((n = 1; n <= slots; n++)); do
+      slot="$(role)-${id}-${n}"
+      if [[ -f "$state/jobs/$slot.json" ]]; then
+        printf '  %s: busy, %s\n' "$slot" "$(jq -r '.workflow + " / " + .name' "$state/jobs/$slot.json")"
+      elif [[ -f "$state/slots/$slot.runner" ]]; then
+        printf '  %s: waiting for a job\n' "$slot"
+      elif [[ -f "$state/slots/$slot.error" ]]; then
+        printf '  %s: error, %s\n' "$slot" "$(head -c 160 "$state/slots/$slot.error")"
+      else
+        printf '  %s: not registered\n' "$slot"
+      fi
+    done
+  done < <(groups)
+}
+
+control() {
+  case "${1:-}" in
+    pause)
+      set_mode off
+      printf 'Ce Mac ne prend plus de jobs. Les jobs en cours se terminent.\n'
+      ;;
+    resume)
+      set_mode on
+      printf 'Ce Mac reprend les jobs.\n'
+      ;;
+    *) fail 'usage: control pause|resume' ;;
+  esac
+}
+
+case "${1:-}" in
+  install) install ;;
+  uninstall) uninstall ;;
+  status) status ;;
+  on) set_mode on; printf 'runner-pool: on\n' ;;
+  off) set_mode off; printf 'runner-pool: off (running jobs finish)\n' ;;
+  control) shift; control "$@" ;;
+  run) run ;;
+  hook) hook "${2:-}" ;;
+  *)
+    printf 'Usage: %s install|uninstall|status|on|off|control|run\n' "$0" >&2
+    exit 64
+    ;;
+esac

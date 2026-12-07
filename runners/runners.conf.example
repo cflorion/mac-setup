@@ -1,0 +1,11 @@
+# runner-pool groups (copied to ~/.config/mac-setup/runners.conf, which stays
+# local: list your own organisations and repositories there, not here).
+#
+# ID            SCOPE                    SLOTS  EXTRA LABELS (comma-separated)
+# my-org-mac    org:my-org               1      my-org-mac
+# my-app        repo:my-user/my-app      1      my-app-mac
+#
+# org:NAME serves every repository of the organisation (needs the gh scope
+# admin:org: gh auth refresh -h github.com -s admin:org).
+# repo:OWNER/NAME serves one repository (personal repositories cannot share).
+# Every runner also has: self-hosted, macOS, ARM64, mac-desktop|mac-laptop.
