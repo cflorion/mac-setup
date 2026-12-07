@@ -10,8 +10,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd flashspace macos raycast wezterm eye-break msga runnerbar runners
-UPDATE_STEPS := brew node link skhd flashspace macos
+INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga runnerbar runners
+UPDATE_STEPS := brew node link skhd macos
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
 
@@ -20,7 +20,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift role link brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd flashspace wezterm trackers eye-break msga somneo-sleep-sync \
+.PHONY: all install update sync drift role link brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync \
 	runnerbar runners runners-on runners-off runners-status \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
@@ -123,29 +123,17 @@ raycast:
 	@echo "==> Configuring Raycast..."
 	@bash ./raycast.sh
 
-# skhd runs the few global shortcuts of dotfiles/skhd/skhdrc (Raycast GitHub
-# commands, Yazi). Needs Accessibility access on first start.
+# skhd runs the global shortcuts of dotfiles/skhd/skhdrc: Hyper+letter opens an
+# app filling the screen (app-fullscreen), Yazi, Raycast GitHub commands. Needs
+# Accessibility access on first start. FlashSpace, which held Hyper+letter until
+# 2026-12-07, is stopped here if it is still around.
 skhd: link
 	@echo "==> Starting skhd..."
+	@launchctl bootout gui/$$(id -u)/com.user.flashspace 2>/dev/null || true
+	@/bin/rm -f "$(HOME)/Library/LaunchAgents/com.user.flashspace.plist"
+	@osascript -e 'tell application "FlashSpace" to quit' >/dev/null 2>&1 || true
 	@skhd --restart-service 2>/dev/null || skhd --start-service
 
-# FlashSpace: Hyper+letter shows one app (dotfiles/flashspace/), and
-# flashspace-maximize fills the screen with its window after every switch,
-# without macOS native fullscreen. Restarted so it reloads the tracked config.
-flashspace: link
-	@echo "==> Starting FlashSpace (Hyper+letter app workspaces)..."
-	@mkdir -p $(HOME)/Library/LaunchAgents
-	@sed "s|__HOME__|$(HOME)|g" launchd/com.user.flashspace.plist > $(HOME)/Library/LaunchAgents/com.user.flashspace.plist
-	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.flashspace.plist 2>/dev/null || true
-	@launchctl enable gui/$$(id -u)/com.user.flashspace
-	@osascript -e 'tell application "FlashSpace" to quit' >/dev/null 2>&1 || true
-	@sleep 0.5
-	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.flashspace.plist
-	@for _ in $$(seq 1 30); do \
-		flashspace list-workspaces >/dev/null 2>&1 && exit 0; \
-		sleep 0.2; \
-	done; \
-	echo "  FlashSpace did not answer yet. First run: allow it in System Settings > Privacy & Security > Accessibility."
 
 # Smart symlink: dotfiles/.* -> ~, dotfiles/<dir> -> ~/.config/<dir>
 link:

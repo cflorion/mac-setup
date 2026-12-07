@@ -39,17 +39,12 @@ Each camera key shows one source and hides the others in one shot.
 
 ---
 
-## FlashSpace — one app per workspace
-
-| Shortcut | Action |
-|---|---|
-| Hyper+← / → | Previous / next workspace |
-| Option+Tab | Workspace switcher |
+## Apps — skhd
 
 | Shortcut | App |
 |---|---|
 | Hyper+W | WezTerm |
-| Hyper+F | yazi (Files, skhd) |
+| Hyper+F | yazi (Files) |
 | Hyper+M | Superhuman (Mail) |
 | Hyper+P | KissMail |
 | Hyper+S | msga |
@@ -63,10 +58,9 @@ Each camera key shows one source and hides the others in one shot.
 | Hyper+Y | Kaset (YouTube Music) |
 | Hyper+N | Apple Notes |
 
-Each workspace holds one application; switching hides the previous one and
-`flashspace-maximize` fills the screen with the new one's window, without macOS
-native fullscreen (no extra Spaces). Hyper+F is an skhd command because Yazi is a
-WezTerm window, not an application.
+Hyper+letter opens or focuses the app and `app-fullscreen` fills the screen with
+its window, without macOS native fullscreen (no extra Spaces). Bindings live in
+`dotfiles/skhd/skhdrc`. Use ⌘Tab to go back to the previous app.
 
 ---
 

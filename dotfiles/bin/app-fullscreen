@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Usage: app-fullscreen <bundle-id>
+# Bound to Hyper+letter in dotfiles/skhd/skhdrc. Opens or focuses the app, then
+# fills the screen its window is on (the visible frame, menu bar and Dock kept)
+# through Accessibility. Not macOS native fullscreen: no extra Space, no
+# animation. Runs as a child of skhd, so skhd's Accessibility grant covers it.
+
+bundle="${1:?usage: app-fullscreen <bundle-id>}"
+
+open -b "$bundle"
+
+# Wait (up to ~2 s) for the app to come to the front, then fill its window.
+for _ in $(seq 1 40); do
+    geometry=$(osascript -l JavaScript - "$bundle" <<'JXA' 2>/dev/null || true
+ObjC.import('AppKit')
+function run(argv) {
+    var front = $.NSWorkspace.sharedWorkspace.frontmostApplication
+    if (!front || front.bundleIdentifier.js !== argv[0]) return ''
+    var screens = $.NSScreen.screens
+    if (screens.count === 0 || !$.NSScreen.mainScreen) return ''
+    // mainScreen is the screen of the key window; AppKit counts y from the
+    // bottom of the primary screen, Accessibility from its top.
+    var primaryHeight = screens.objectAtIndex(0).frame.size.height
+    var f = $.NSScreen.mainScreen.visibleFrame
+    return [Math.round(f.origin.x),
+            Math.round(primaryHeight - f.origin.y - f.size.height),
+            Math.round(f.size.width),
+            Math.round(f.size.height)].join(' ')
+}
+JXA
+    )
+
+    if [[ -n "$geometry" ]]; then
+        read -r x y width height <<<"$geometry"
+        if osascript - "$x" "$y" "$width" "$height" <<'APPLESCRIPT' >/dev/null 2>&1
+on run argv
+    set {targetX, targetY, targetWidth, targetHeight} to {item 1 of argv as integer, item 2 of argv as integer, item 3 of argv as integer, item 4 of argv as integer}
+    tell application "System Events"
+        set frontProcess to first application process whose frontmost is true
+        if not (exists front window of frontProcess) then error "No front window"
+        set position of front window of frontProcess to {targetX, targetY}
+        set size of front window of frontProcess to {targetWidth, targetHeight}
+    end tell
+end run
+APPLESCRIPT
+        then
+            exit 0
+        fi
+    fi
+    sleep 0.05
+done
+
+# Fixed-size windows, or an app still opening its first window, keep their size.
+exit 0

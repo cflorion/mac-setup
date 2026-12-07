@@ -1,8 +1,24 @@
-# Global shortcuts that are not app-specific.
+# Global shortcuts. Hyper = cmd+ctrl+alt+shift (CapsLock held), Meh = ctrl+alt+shift (right ⌥).
 
-# Raycast GitHub commands — Meh (ctrl-alt-shift)
-ctrl + alt + shift - i : open "raycast://extensions/raycast/github/my-issues"
-ctrl + alt + shift - n : open "raycast://extensions/raycast/github/search-issues?fallbackText=cflorion%2Fioniontv%2381"
+# Apps — Hyper+letter opens or focuses the app and fills the screen with it
+# (dotfiles/bin/app-fullscreen, no macOS native fullscreen).
+cmd + ctrl + alt + shift - w : app-fullscreen com.github.wez.wezterm
+cmd + ctrl + alt + shift - m : app-fullscreen com.superhuman.electron
+cmd + ctrl + alt + shift - p : app-fullscreen studio.kissapps.mail
+cmd + ctrl + alt + shift - s : app-fullscreen com.nisdos.msga
+cmd + ctrl + alt + shift - d : app-fullscreen net.whatsapp.WhatsApp
+cmd + ctrl + alt + shift - h : app-fullscreen com.apple.MobileSMS
+cmd + ctrl + alt + shift - c : app-fullscreen com.anthropic.claudefordesktop
+cmd + ctrl + alt + shift - l : app-fullscreen com.linear
+cmd + ctrl + alt + shift - r : app-fullscreen com.apple.reminders
+cmd + ctrl + alt + shift - a : app-fullscreen com.apple.iCal
+cmd + ctrl + alt + shift - b : app-fullscreen com.apple.Safari
+cmd + ctrl + alt + shift - y : app-fullscreen com.sertacozercan.Kaset
+cmd + ctrl + alt + shift - n : app-fullscreen com.apple.Notes
 
 # Yazi is a WezTerm window, not a separate application: focus its pane or open one.
 cmd + ctrl + alt + shift - f : yazi-focus-or-open
+
+# Raycast GitHub commands — Meh
+ctrl + alt + shift - i : open "raycast://extensions/raycast/github/my-issues"
+ctrl + alt + shift - n : open "raycast://extensions/raycast/github/search-issues?fallbackText=cflorion%2Fioniontv%2381"
