@@ -239,9 +239,9 @@ runnerbar:
 	done
 	@RUNNERBAR_LAUNCHD_LABEL=io.github.cflorion.runnerbar RUNNERBAR_NAME=Runners RUNNERBAR_LANGUAGE=fr \
 		"$(RUNNERBAR_DIR)/scripts/runnerbar.sh" install
-	@# Chezion's own pool (desktop only, from the chezion repo) keeps its state file.
+	@# The ioniontv pool (desktop only, from the ioniontv repo; its files keep the old chezion paths) keeps its state file.
 	@if [ -f "$(HOME)/.chezion/mac-runners/scripts/runnerbar-control.sh" ]; then \
-		"$(RUNNERBAR_DIR)/scripts/runnerbar.sh" register chezion Chezion \
+		"$(RUNNERBAR_DIR)/scripts/runnerbar.sh" register ioniontv ioniontv \
 			"$(HOME)/.chezion/vue-runners.json" "$(HOME)/.chezion/mac-runners/scripts/runnerbar-control.sh"; \
 	fi
 

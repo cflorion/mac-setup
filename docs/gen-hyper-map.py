@@ -70,7 +70,7 @@ MEH_QSDF = [
 ]
 MEH_WXCV = [
     ("W", "obs", "Écran", "scene · F18"), ("X", "none", "", ""), ("C", "none", "", ""),
-    ("V", "none", "", ""), ("B", "none", "", ""), ("N", "sys", "Issue NEXT", "chezion#81"),
+    ("V", "none", "", ""), ("B", "none", "", ""), ("N", "sys", "Issue NEXT", "ioniontv#81"),
     (",", "none", "", ""), (";", "none", "", ""), (":", "none", "", ""), ("=", "none", "", ""),
 ]
 MEH_SPECIAL = [
@@ -89,7 +89,7 @@ NOTES = [
     "Digits: Hyper and Meh both include ⇧, so the number row reads as digits "
     "(unshifted it types & é \" ').",
     "Raycast ×4: , ; : = launch 4 Raycast commands (Raycast config is binary, not detailed here).",
-    "Meh + I / N: raycast:// deeplinks into the GitHub extension (My Issues · issue cflorion/chezion#81 "
+    "Meh + I / N: raycast:// deeplinks into the GitHub extension (My Issues · issue cflorion/ioniontv#81 "
     "“NEXT”); Raycast asks once per command → Always Run Command.",
     "Left ⌥: tap alone → Handy dictation (⌃⌥⌘D); hold it to type ⌥-characters ({ [ | …), "
     "since right ⌥ is Meh.",

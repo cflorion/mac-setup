@@ -93,7 +93,7 @@ Finicky is the default browser: it sends every link to Safari.
 | Hyper+: | Search Emoji & Symbols |
 | Hyper+= | Clipboard History |
 | Meh+I | GitHub — **My Issues** |
-| Meh+N | GitHub — issue **cflorion/chezion#81 (NEXT)**: Search Issues prefilled with it, Enter shows its details |
+| Meh+N | GitHub — issue **cflorion/ioniontv#81 (NEXT)**: Search Issues prefilled with it, Enter shows its details |
 
 > Meh+I and Meh+N are skhd bindings that open `raycast://` deeplinks into the
 > GitHub extension (Raycast hotkeys only live in its binary export). The first press

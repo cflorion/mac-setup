@@ -2,7 +2,7 @@
 
 # Raycast GitHub commands — Meh (ctrl-alt-shift)
 ctrl + alt + shift - i : open "raycast://extensions/raycast/github/my-issues"
-ctrl + alt + shift - n : open "raycast://extensions/raycast/github/search-issues?fallbackText=cflorion%2Fchezion%2381"
+ctrl + alt + shift - n : open "raycast://extensions/raycast/github/search-issues?fallbackText=cflorion%2Fioniontv%2381"
 
 # Yazi is a WezTerm window, not a separate application: focus its pane or open one.
 cmd + ctrl + alt + shift - f : yazi-focus-or-open
