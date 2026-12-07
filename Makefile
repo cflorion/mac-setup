@@ -10,7 +10,7 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga runnerbar runners
+INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga runnerbar runners cleanup
 UPDATE_STEPS := brew node link skhd macos
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
@@ -21,7 +21,7 @@ UPDATE_STEPS += somneo-sleep-sync
 endif
 
 .PHONY: all install update sync drift role link brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync \
-	runnerbar runners runners-on runners-off runners-status \
+	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
 all: install
@@ -248,6 +248,26 @@ runners-off:
 
 runners-status:
 	@bash ./runners/runner-pool.sh status
+
+# Weekly housekeeping (cleanup/mac-cleanup.sh): build caches, simulators,
+# Docker images, git-ignored artifacts/ and build/ folders and Trash items
+# unused for 30 days. Reports only until `make cleanup-auto` turns removal on.
+cleanup:
+	@echo "==> Installing the weekly Mac cleanup..."
+	@mkdir -p $(HOME)/Library/LaunchAgents $(HOME)/Library/Logs/mac-cleanup
+	@sed "s|__HOME__|$(HOME)|g" launchd/com.user.mac-cleanup.plist > $(HOME)/Library/LaunchAgents/com.user.mac-cleanup.plist
+	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.mac-cleanup.plist 2>/dev/null || true
+	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.mac-cleanup.plist
+	@echo "  Runs on Sundays. Report: ~/Library/Logs/mac-cleanup/last-report.txt"
+
+cleanup-report:
+	@bash ./cleanup/mac-cleanup.sh report
+
+cleanup-apply:
+	@bash ./cleanup/mac-cleanup.sh apply
+
+cleanup-auto:
+	@bash ./cleanup/mac-cleanup.sh auto on
 
 eye-break:
 	@echo "==> Building EyeBreak..."
