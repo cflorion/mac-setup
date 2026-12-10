@@ -10,8 +10,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga runnerbar runners cleanup
-UPDATE_STEPS := brew node link skhd macos
+INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga runnerbar runners cleanup safari-webapps
+UPDATE_STEPS := brew node link skhd macos safari-webapps
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
 
@@ -20,7 +20,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift role link brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync \
+.PHONY: all install update sync drift role link brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps \
 	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
@@ -277,6 +277,12 @@ eye-break:
 	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.eye-break.plist 2>/dev/null || true
 	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.eye-break.plist
 	@echo "  EyeBreak running (eye icon in the menu bar)."
+
+# Safari web apps (File > Add to Dock) listed in safari-webapps.sh, e.g. Google
+# Chat. Created only when missing from ~/Applications, by driving Safari's menu:
+# needs Accessibility for the terminal. Sign in once inside each new web app.
+safari-webapps:
+	@bash ./safari-webapps.sh
 
 # Apply the tracked msga preferences (e-ink custom theme, font size, animations).
 # Merged into msga's settings.json; quit msga first.
