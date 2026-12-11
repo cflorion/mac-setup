@@ -1,5 +1,7 @@
-tap "asmvik/formulae"
-tap "punarinta/msga"
+# Homebrew 6 refuses items of third-party taps until trusted: trust only the item used.
+tap "asmvik/formulae", trusted: { formula: "skhd" }
+tap "punarinta/msga", trusted: { cask: "msga" }
+tap "sozercan/repo", trusted: { cask: "kaset" }
 
 # --- Dev tools ---
 brew "git"
@@ -104,7 +106,7 @@ cask "pixelsnap"
 
 # --- Media ---
 cask "vlc"
-cask "kaset"
+cask "sozercan/repo/kaset"
 cask "plezy"
 
 # --- Browsers ---
