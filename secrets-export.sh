@@ -50,7 +50,7 @@ copy_rel() {
   [[ -e "$HOME/$rel" ]] || return 0
   # Relative to $HOME so the image keeps paths like .ssh/id_ed25519.
   ( cd "$HOME" && rsync -aR \
-    --exclude 'agent/' --exclude 'S.*' --exclude '*.lock' --exclude 'known_hosts.old' \
+    --exclude 'agent/' --exclude 'S.*' --exclude '*.lock' --exclude '.#lk*' --exclude 'known_hosts.old' \
     "./$rel" "$stage/home/" )
   echo "  + ~/$rel"
 }
