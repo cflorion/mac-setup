@@ -21,11 +21,15 @@
 #   - Docker (OrbStack): images, stopped containers and build cache older
 #     than DAYS days
 #   - Trash items moved there more than DAYS days ago
+#   - AI agents (agents/agents-home.sh): ~/.agents/scratch items untouched for
+#     SCRATCH_DAYS days (default 7), Codex sessions, Claude Code debug logs and
+#     MCP log caches older than DAYS days
 set -euo pipefail
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 readonly days=${MAC_CLEANUP_DAYS:-30}
+readonly scratch_days=${MAC_CLEANUP_SCRATCH_DAYS:-7}
 readonly auto_file="$HOME/.config/mac-setup/cleanup-auto"
 readonly log_dir="$HOME/Library/Logs/mac-cleanup"
 readonly report_file="$log_dir/last-report.txt"
@@ -46,9 +50,9 @@ human() {
     else printf "%d Ko", k }'
 }
 
-# True when nothing inside PATH was modified in the last DAYS days.
+# True when nothing inside PATH was modified in the last DAYS (or $2) days.
 stale() {
-  [[ -z "$(find "$1" -mtime "-$days" -print -quit 2>/dev/null)" ]]
+  [[ -z "$(find "$1" -mtime "-${2:-$days}" -print -quit 2>/dev/null)" ]]
 }
 
 note() {
@@ -65,16 +69,38 @@ remove_path() {
   return 0
 }
 
-# Children of DIR that are stale.
+# Children of DIR that are stale (unused for DAYS, or $2, days).
 sweep_children() {
-  local dir=$1 child
+  local dir=$1 max_days=${2:-$days} child
   [[ -d "$dir" ]] || return 0
   for child in "$dir"/* "$dir"/.[!.]*; do
     [[ -e "$child" ]] || continue
     [[ "$(basename "$child")" == CACHEDIR.TAG ]] && continue
-    stale "$child" && remove_path "$child"
+    stale "$child" "$max_days" && remove_path "$child"
   done
   return 0
+}
+
+# Files under DIR older than DAYS days, reported as one line (logs, sessions).
+sweep_old_files() {
+  local dir=$1 file kb=0 count=0
+  [[ -d "$dir" ]] || return 0
+  while IFS= read -r -d '' file; do
+    kb=$((kb + $(kb_of "$file")))
+    count=$((count + 1))
+    [[ "$mode" == apply ]] && /bin/rm -f -- "$file"
+  done < <(find "$dir" -type f -mtime "+$days" -print0 2>/dev/null)
+  ((count)) || return 0
+  note "$kb" "${dir/#$HOME/~} ($count old files)"
+  [[ "$mode" == apply ]] && find "$dir" -mindepth 1 -type d -empty -delete 2>/dev/null
+  return 0
+}
+
+sweep_agents() {
+  sweep_children "$HOME/.agents/scratch" "$scratch_days"
+  sweep_old_files "$HOME/.agents/codex/sessions"
+  sweep_old_files "$HOME/.agents/claude/debug"
+  sweep_old_files "$HOME/Library/Caches/claude-cli-nodejs"
 }
 
 sweep_repos() {
@@ -160,6 +186,7 @@ sweep_all() {
   sweep_simulators
   sweep_docker
   sweep_trash
+  sweep_agents
 }
 
 print_report() {

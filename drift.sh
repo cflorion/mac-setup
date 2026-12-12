@@ -7,6 +7,7 @@
 #   - Homebrew formulae (installed on request) and casks missing from the Brewfile
 #   - App Store apps installed here but missing from apps-mas.sh (and the reverse)
 #   - Apps in /Applications installed by hand (neither Homebrew nor App Store)
+#   - Folders in ~/code that are not a GitHub clone (often left by an AI agent)
 #
 # Fix a difference by adding the app to the Brewfile / apps-mas.sh (then commit,
 # and `make sync` on the other Mac), or by uninstalling it here.
@@ -91,3 +92,24 @@ while IFS= read -r app; do
   manual=$((manual + 1))
 done < <(/bin/ls -1 /Applications | grep '\.app$')
 (( manual )) || echo "  (none)"
+
+echo ""
+echo "── In ~/code, not a cloned repository (agents' leftovers? throwaway work goes in ~/.agents/scratch)"
+stray=0
+for path in "$HOME/code"/* "$HOME/code"/.[!.]*; do
+  [[ -e "$path" ]] || continue
+  name="${path##*/}"
+  [[ "$name" == .DS_Store ]] && continue
+  if [[ ! -d "$path" ]]; then
+    echo "  $name (loose file)"
+  elif [[ ! -e "$path/.git" ]]; then
+    echo "  $name (not a git repository)"
+  elif ! git -C "$path" remote get-url origin >/dev/null 2>&1; then
+    echo "  $name (git repository with no origin)"
+  else
+    continue
+  fi
+  stray=$((stray + 1))
+done
+(( stray )) || echo "  (none)"
+[[ -d "$HOME/.agents" ]] && echo "  Agent files: ~/.agents takes $(du -sh "$HOME/.agents" 2>/dev/null | cut -f1)"

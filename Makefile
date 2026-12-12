@@ -10,8 +10,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := brew open-pdf-studio node npm-global link skhd macos raycast wezterm eye-break msga runnerbar runners cleanup safari-webapps
-UPDATE_STEPS := brew node link skhd macos safari-webapps
+INSTALL_STEPS := brew open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup safari-webapps
+UPDATE_STEPS := brew node link agents skhd macos safari-webapps
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
 
@@ -20,7 +20,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift role link brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps \
+.PHONY: all install update sync drift role link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps \
 	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
@@ -182,6 +182,13 @@ link:
 			ln -sfnv "$$dir" "$$target"; \
 		fi; \
 	done
+
+# AI agents: their files in one folder (~/.agents, ~/.claude and ~/.codex link
+# there) and one shared rule file, agents/AGENTS.md (never pollute ~/code;
+# throwaway work in ~/.agents/scratch, wiped by the weekly cleanup after 7 days).
+agents:
+	@echo "==> Gathering AI agents' files in ~/.agents..."
+	@bash ./agents/agents-home.sh
 
 # Install WezTerm login helpers
 # Reuses a responsive mux server, or cleans stale unix-domain sockets before
