@@ -74,7 +74,14 @@ echo "── Apps in /Applications installed by hand"
 brew_apps="$(brew info --cask --installed --json=v2 2>/dev/null \
   | jq -r '.casks[] | .artifacts[]? | .. | strings | select(endswith(".app"))' \
   | sed 's|.*/||' | sort -u)
-$(brew info --cask --installed --json=v2 2>/dev/null | jq -r '.casks[] | .name[] | (., gsub(" "; "-")) + ".app"')"
+$(brew info --cask --installed --json=v2 2>/dev/null | jq -r '.casks[] | .name[] | (., gsub(" "; "-")) + ".app"')
+$(brew info --cask --installed --json=v2 2>/dev/null \
+  | jq -r '.casks[] | .artifacts[]? | objects | .uninstall?[]? | .pkgutil? // empty | if type == "array" then .[] else . end' \
+  | sort -u | while read -r pkg; do
+      # A .pkg cask can drop companion apps (Karabiner-EventViewer) that its
+      # artifacts never name: take every app its installer receipt holds.
+      pkgutil --files "$pkg" 2>/dev/null | sed -nE 's|^Applications/([^/]+\.app)$|\1|p'
+    done)"
 manual=0
 while IFS= read -r app; do
   [[ "$app" == "Safari.app" ]] && continue
