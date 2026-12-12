@@ -10,7 +10,22 @@ echo "==> Disabling Fn key emoji picker"
 defaults write com.apple.HIToolbox AppleFnUsageType -int 0
 
 type manual_step &>/dev/null || manual_step() { local l; for l in "$@"; do echo "$l"; done; }
-manual_step \
-  "    ⚠️  Manual step: Homerow → Settings → set shortcuts:" \
-  "    Click → ⌃⌥⌘H   |   Scroll → ⌃⌥⌘J" \
-  "    (Hyper+U → click, Hyper+J → scroll are already configured in Karabiner)"
+# Homerow shortcuts: Click ⌃⌥⌘H, Scroll ⌃⌥⌘J (Karabiner maps Hyper+U / Hyper+J
+# onto them). Stored as KeyboardShortcuts JSON: carbon key 4 = H, 38 = J,
+# modifiers 6400 = ⌃ 4096 + ⌥ 2048 + ⌘ 256. Written only while Homerow is quit
+# (it would overwrite them on exit); reminded only when they differ.
+homerow_shortcut() { printf '{"carbonKeyCode":%s,"carbonModifiers":6400,"mouseButtonNumbers":[],"modifierKeyCodes":[]}' "$1"; }
+homerow_click="$(homerow_shortcut 4)"
+homerow_scroll="$(homerow_shortcut 38)"
+if [[ "$(defaults read com.superultra.Homerow KeyboardShortcuts_clickMode 2>/dev/null)" != "$homerow_click" ||
+      "$(defaults read com.superultra.Homerow KeyboardShortcuts_scrollMode 2>/dev/null)" != "$homerow_scroll" ]]; then
+  if pgrep -xq Homerow; then
+    manual_step \
+      "    ⚠️  Manual step: Homerow → Settings → set shortcuts (or quit Homerow and re-run make macos):" \
+      "    Click → ⌃⌥⌘H   |   Scroll → ⌃⌥⌘J"
+  else
+    echo "==> Setting Homerow shortcuts (Click ⌃⌥⌘H, Scroll ⌃⌥⌘J)"
+    defaults write com.superultra.Homerow KeyboardShortcuts_clickMode -string "$homerow_click"
+    defaults write com.superultra.Homerow KeyboardShortcuts_scrollMode -string "$homerow_scroll"
+  fi
+fi
