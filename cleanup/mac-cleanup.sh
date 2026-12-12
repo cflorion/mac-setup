@@ -97,11 +97,39 @@ sweep_old_files() {
   return 0
 }
 
+# True when a checkout under PATH holds uncommitted changes or a HEAD commit
+# that no remote has: that work exists nowhere else.
+unsaved_work() {
+  local git_path repo
+  while IFS= read -r -d '' git_path; do
+    repo=$(dirname "$git_path")
+    [[ -n "$(git -C "$repo" status --porcelain 2>/dev/null | head -1)" ]] && return 0
+    [[ -n "$(git -C "$repo" log -1 --format=%h HEAD --not --remotes 2>/dev/null)" ]] && return 0
+  done < <(find "$1" -maxdepth 3 -name .git -print0 2>/dev/null)
+  return 1
+}
+
+# Agent worktrees: one folder per task, each a checkout with its build outputs.
+# Stale ones go unless they hold unsaved work; git prunes the repo's stale
+# worktree entries by itself later.
+sweep_worktrees() {
+  local dir=$1 child
+  [[ -d "$dir" ]] || return 0
+  for child in "$dir"/*; do
+    [[ -d "$child" ]] || continue
+    stale "$child" || continue
+    if unsaved_work "$child"; then
+      lines+=("$(printf '%10s  %s' 'kept' "${child/#$HOME/~} (uncommitted or unpushed work)")")
+    else
+      remove_path "$child"
+    fi
+  done
+  return 0
+}
+
 sweep_agents() {
   sweep_children "$HOME/.agents/scratch" "$scratch_days"
-  # One folder per task, each holding a checkout; git prunes the stale
-  # worktree entries of the repo by itself later.
-  sweep_children "$HOME/.agents/codex/worktrees"
+  sweep_worktrees "$HOME/.agents/codex/worktrees"
   sweep_old_files "$HOME/.agents/codex/sessions"
   sweep_old_files "$HOME/.agents/codex/archived_sessions"
   sweep_old_files "$HOME/.agents/claude/debug"
