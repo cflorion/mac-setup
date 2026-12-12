@@ -10,8 +10,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := brew open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup safari-webapps claude-mods
-UPDATE_STEPS := brew node link agents skhd macos safari-webapps claude-mods
+INSTALL_STEPS := retired brew open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup safari-webapps claude-mods
+UPDATE_STEPS := retired brew node link agents skhd macos safari-webapps claude-mods
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
 
@@ -20,7 +20,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift role link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
+.PHONY: all install update sync drift role retired link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
@@ -55,6 +55,11 @@ role:
 	@mkdir -p "$(dir $(ROLE_FILE))"
 	@echo "$(ROLE)" > "$(ROLE_FILE)"
 	@echo "==> This Mac is now a $(ROLE) Mac ($(ROLE_FILE))"
+
+# Remove tools the repo dropped (Finicky), on this Mac and, through make sync,
+# on the other one: brew bundle never uninstalls.
+retired:
+	@bash ./retired.sh
 
 brew:
 	@echo "==> Installing from Brewfile..."

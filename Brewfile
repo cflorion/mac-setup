@@ -121,7 +121,6 @@ cask "keycastr"
 cask "homerow"
 cask "sf-symbols"
 cask "stats"
-cask "finicky"
 cask "protonvpn"
 cask "tailscale-app"
 

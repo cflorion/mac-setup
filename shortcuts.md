@@ -65,20 +65,6 @@ its window, without macOS native fullscreen (no extra Spaces). Bindings live in
 
 ---
 
-## Links — Finicky
-
-Finicky is the default browser: it sends every link to Safari.
-
-| Action | Opens in |
-|---|---|
-| Click a link | Safari |
-| Shift+click a link (outside Safari) | Chrome |
-
-> Links clicked inside Safari stay in Safari — Finicky never sees them.
-> In WezTerm, Shift+click is also a selection gesture — not a reliable way to send a link to Chrome.
-
----
-
 ## Raycast
 
 | Shortcut | Action |
