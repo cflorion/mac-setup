@@ -21,20 +21,22 @@ done
 type manual_step &>/dev/null || manual_step() { local l; for l in "$@"; do echo "$l"; done; }
 # Homerow shortcuts: Click ⌃⌥⌘H, Scroll ⌃⌥⌘J (Karabiner maps Hyper+U / Hyper+J
 # onto them). Stored as KeyboardShortcuts JSON: carbon key 4 = H, 38 = J,
-# modifiers 6400 = ⌃ 4096 + ⌥ 2048 + ⌘ 256. Written only while Homerow is quit
-# (it would overwrite them on exit); reminded only when they differ.
+# modifiers 6400 = ⌃ 4096 + ⌥ 2048 + ⌘ 256. Homerow would overwrite them on exit,
+# so a running Homerow is quit first and reopened after the write.
 homerow_shortcut() { printf '{"carbonKeyCode":%s,"carbonModifiers":6400,"mouseButtonNumbers":[],"modifierKeyCodes":[]}' "$1"; }
 homerow_click="$(homerow_shortcut 4)"
 homerow_scroll="$(homerow_shortcut 38)"
-if [[ "$(defaults read com.superultra.Homerow KeyboardShortcuts_clickMode 2>/dev/null)" != "$homerow_click" ||
+if [[ -d /Applications/Homerow.app ]] &&
+   [[ "$(defaults read com.superultra.Homerow KeyboardShortcuts_clickMode 2>/dev/null)" != "$homerow_click" ||
       "$(defaults read com.superultra.Homerow KeyboardShortcuts_scrollMode 2>/dev/null)" != "$homerow_scroll" ]]; then
+  echo "==> Setting Homerow shortcuts (Click ⌃⌥⌘H, Scroll ⌃⌥⌘J)"
+  homerow_was_running=false
   if pgrep -xq Homerow; then
-    manual_step \
-      "    ⚠️  Manual step: Homerow → Settings → set shortcuts (or quit Homerow and re-run make macos):" \
-      "    Click → ⌃⌥⌘H   |   Scroll → ⌃⌥⌘J"
-  else
-    echo "==> Setting Homerow shortcuts (Click ⌃⌥⌘H, Scroll ⌃⌥⌘J)"
-    defaults write com.superultra.Homerow KeyboardShortcuts_clickMode -string "$homerow_click"
-    defaults write com.superultra.Homerow KeyboardShortcuts_scrollMode -string "$homerow_scroll"
+    homerow_was_running=true
+    osascript -e 'quit app "Homerow"' >/dev/null 2>&1 || true
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -xq Homerow || break; sleep 0.5; done
   fi
+  defaults write com.superultra.Homerow KeyboardShortcuts_clickMode -string "$homerow_click"
+  defaults write com.superultra.Homerow KeyboardShortcuts_scrollMode -string "$homerow_scroll"
+  if $homerow_was_running; then open -g -a Homerow; fi
 fi
