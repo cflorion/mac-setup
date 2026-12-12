@@ -310,7 +310,6 @@ somneo-sleep-sync:
 	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.somneo-focus-bridge.plist
 	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.somneo-sleep-sync.plist
 	@echo "  Somneo sync registered; the next future Sleep Focus boundary will be mirrored."
-	@echo "  ⚠️  Manual step (once): grant Full Disk Access to Somneo Sleep Sync.app."
 
 # Pack the secrets a new Mac cannot regenerate (SSH keys, signing keys, untracked
 # .env files...) into an encrypted disk image to AirDrop to the other Mac.
