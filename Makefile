@@ -10,8 +10,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := brew open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup safari-webapps
-UPDATE_STEPS := brew node link agents skhd macos safari-webapps
+INSTALL_STEPS := brew open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup safari-webapps claude-mods
+UPDATE_STEPS := brew node link agents skhd macos safari-webapps claude-mods
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
 
@@ -20,7 +20,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift role link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps \
+.PHONY: all install update sync drift role link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
 
@@ -292,6 +292,12 @@ eye-break:
 # needs Accessibility for the terminal. Sign in once inside each new web app.
 safari-webapps:
 	@bash ./safari-webapps.sh
+
+# Claude mods kept in claude-mods/ (noir-pur: pure black Claude Desktop theme).
+# Names their folders in CLAUDE_CODE_PLUGIN_DIRS (~/.claude/settings.json), so
+# every new Claude session loads them.
+claude-mods:
+	@bash ./claude-mods.sh
 
 # Apply the tracked msga preferences (e-ink custom theme, font size, animations).
 # Merged into msga's settings.json; quit msga first.

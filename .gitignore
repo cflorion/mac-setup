@@ -23,3 +23,6 @@ dotfiles/bin/dbust
 
 # bun's installer links bunx into ~/.local/bin, pointing at ~/.bun/bin/bun.
 dotfiles/bin/bunx
+
+# The Claude engine writes its type definitions into each loaded mod.
+claude-mods/*/.claude-plugin/types/
