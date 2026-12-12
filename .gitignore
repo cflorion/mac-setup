@@ -2,9 +2,8 @@
 cache/
 backup/
 
-# Raycast rewrites its installed extensions into this dir via the
-# ~/.config/raycast symlink. They are not config — only the *.rayconfig
-# export is meaningful — so keep them out of git.
+# Macs set up before 2026-12-12 link ~/.config/raycast here and Raycast writes
+# its extensions into it. Not config: Raycast settings are no longer tracked.
 dotfiles/raycast/extensions/
 dotfiles/raycast/node-compile-cache/
 

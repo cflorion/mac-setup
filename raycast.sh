@@ -22,47 +22,16 @@ HOTKEYS_PLIST="$HOME/Library/Preferences/com.apple.symbolichotkeys.plist"
   || killall SystemUIServer || true
 
 # -----------------------------------------------------------------------------
-# Install Raycast extensions (opens browser → Raycast install prompt)
+# Raycast is kept to the bare minimum: the launcher (Cmd+Space), its built-in
+# Clipboard History, Emoji & Symbols and Search Menu Items, and the GitHub
+# extension. Every hotkey lives in dotfiles/skhd/skhdrc (raycast:// deeplinks),
+# so no Raycast settings export is needed (it is encrypted, unreadable in git).
 # -----------------------------------------------------------------------------
 
-echo "==> Opening Raycast extensions for installation..."
-echo "   (confirm each install in Raycast when prompted)"
-
-open "https://raycast.com/raycast/github"           # GitHub
-open "https://raycast.com/nhojb/brew"               # Brew
-open "https://raycast.com/thomas/color-picker"      # Color Picker
-open "https://raycast.com/lucaschultz/port-manager" # Port Manager
-open "https://raycast.com/rolandleth/kill-process"  # Kill Process
-open "https://raycast.com/raycast/google-workspace" # Google Workspace (Calendar, Drive, Mail)
-
-# -----------------------------------------------------------------------------
-# Import Raycast settings from dotfiles
-# -----------------------------------------------------------------------------
-
-echo "==> Importing Raycast settings..."
-
-# Exports are named "Raycast YYYY-MM-DD HH.MM.SS.rayconfig" — pick the newest
-# by lexical sort (date-named, so lexical order == chronological order).
-RAYCAST_CONFIG="$(ls "$HOME"/.config/raycast/*.rayconfig 2>/dev/null | sort | tail -1)"
-
-if [[ -n "$RAYCAST_CONFIG" && -f "$RAYCAST_CONFIG" ]]; then
-    open "raycast://extensions/raycast/raycast/import-settings-data?path=$(realpath "$RAYCAST_CONFIG")"
-    echo "   Settings imported from $RAYCAST_CONFIG"
-else
-    echo "   No .rayconfig found in ~/.config/raycast — skipping import"
-fi
-
-# -----------------------------------------------------------------------------
-# Reminders (Raycast only lets you do these by hand)
-# -----------------------------------------------------------------------------
+echo "==> Opening the GitHub extension for installation (confirm in Raycast)..."
+open "https://raycast.com/raycast/github"
 
 "$(dirname "$0")/manual-step.sh" \
-  "Raycast: the first time you press Meh+I and Meh+N, answer 'Always Run Command'" \
-  "(skhd opens raycast:// deeplinks, see dotfiles/skhd/skhdrc)"
-
-# -----------------------------------------------------------------------------
-# TODO (manual steps)
-# -----------------------------------------------------------------------------
-
-# - Set Raycast hotkey to Cmd+Space in Raycast Settings > General
-# - Theme: "Auto" (follows system) — default, no action needed
+  "Raycast: set its hotkey to Cmd+Space (Settings > General), sign in to the GitHub extension" \
+  "Raycast: the first time each skhd shortcut opens a Raycast command, answer 'Always Run Command'" \
+  "(⌃⌥⌘= clipboard, ⌃⌥⌘: emoji, ⌃⌥⌘, menu items, Meh+P/I/N GitHub; see dotfiles/skhd/skhdrc)"

@@ -18,6 +18,17 @@ cmd + ctrl + alt + shift - y : app-fullscreen com.sertacozercan.Kaset
 cmd + ctrl + alt + shift - n : app-fullscreen com.apple.Notes
 cmd + ctrl + alt + shift - f : app-fullscreen com.apple.finder
 
+# Raycast commands, opened by deeplink so no hotkey lives in Raycast's settings.
+# Symbol keys are key codes (physical keys), named here as on the French AZERTY
+# layout: 0x2C "=", 0x2F ":", 0x2E ",", 0x2B ";".
+cmd + ctrl + alt - 0x2C : open "raycast://extensions/raycast/clipboard-history/clipboard-history"
+cmd + ctrl + alt - 0x2F : open "raycast://extensions/raycast/emoji-symbols/search-emoji-symbols"
+cmd + ctrl + alt - 0x2E : open "raycast://extensions/raycast/navigation/search-menu-items"
+
+# Light/dark system appearance (System Events asks for Automation access once).
+cmd + ctrl + alt - 0x2B : osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode'
+
 # Raycast GitHub commands — Meh
+ctrl + alt + shift - p : open "raycast://extensions/raycast/github/my-pull-requests"
 ctrl + alt + shift - i : open "raycast://extensions/raycast/github/my-issues"
 ctrl + alt + shift - n : open "raycast://extensions/raycast/github/search-issues?fallbackText=cflorion%2Fioniontv%2381"
