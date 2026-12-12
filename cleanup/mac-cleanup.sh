@@ -22,7 +22,8 @@
 #     than DAYS days
 #   - Trash items moved there more than DAYS days ago
 #   - AI agents (agents/agents-home.sh): ~/.agents/scratch items untouched for
-#     SCRATCH_DAYS days (default 7), Codex sessions, Claude Code debug logs and
+#     SCRATCH_DAYS days (default 7), Codex worktrees untouched for DAYS days
+#     (each a full checkout with its build outputs), Codex sessions, Claude Code debug logs and
 #     MCP log caches older than DAYS days
 set -euo pipefail
 
@@ -98,7 +99,11 @@ sweep_old_files() {
 
 sweep_agents() {
   sweep_children "$HOME/.agents/scratch" "$scratch_days"
+  # One folder per task, each holding a checkout; git prunes the stale
+  # worktree entries of the repo by itself later.
+  sweep_children "$HOME/.agents/codex/worktrees"
   sweep_old_files "$HOME/.agents/codex/sessions"
+  sweep_old_files "$HOME/.agents/codex/archived_sessions"
   sweep_old_files "$HOME/.agents/claude/debug"
   sweep_old_files "$HOME/Library/Caches/claude-cli-nodejs"
 }

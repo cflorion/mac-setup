@@ -83,7 +83,7 @@ import_rules "$agents_home/claude/CLAUDE.md"
 import_rules "$agents_home/gemini/GEMINI.md"
 
 codex_rules="$agents_home/codex/AGENTS.md"
-if [[ -L "$codex_rules" || ! -e "$codex_rules" ]]; then
+if [[ -L "$codex_rules" || ! -s "$codex_rules" ]]; then
   ln -sfn "$rules" "$codex_rules"
 elif ! cmp -s "$codex_rules" "$rules"; then
   manual "~/.codex/AGENTS.md has its own content" \
