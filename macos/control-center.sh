@@ -44,8 +44,10 @@ defaults write com.apple.Siri UserHasDeclinedEnable -bool true
 # Time Machine: do not show in menu bar
 defaults write com.apple.TimeMachine ShowStatusItem -bool false
 
-# Weather: do not show in menu bar
-defaults write com.apple.weather menuBarIconEnabled -bool false
+# Weather: do not show in menu bar. Its preferences live in the app's sandbox
+# container, which the terminal can only write with Full Disk Access.
+defaults write com.apple.weather menuBarIconEnabled -bool false 2>/dev/null ||
+  manual_step "    ⚠️ Manual step: Weather menu bar icon — grant Full Disk Access to the terminal, or turn it off in Weather > Settings"
 
 # Battery: show in menu bar, not in control center, show percentage, show energy mode when active
 defaults write com.apple.controlcenter "NSStatusItem Visible Battery" -bool true

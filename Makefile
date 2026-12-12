@@ -142,7 +142,7 @@ link:
 	@mkdir -p $(HOME)/.local
 	@# Link hidden files (e.g. .zshrc) to HOME
 	@find $(DOTFILES_DIR) -maxdepth 1 -name ".*" \
-		-not -name "." -not -name ".." -not -name ".git" -not -name ".gitconfig" \
+		-not -name "." -not -name ".." -not -name ".git" -not -name ".gitconfig" -not -name ".DS_Store" \
 		-exec ln -sfnv {} $(HOME)/ \;
 	@# ~/.gitconfig is a local file that includes the repo's: `git config --global`
 	@# (e.g. the CI runner's safe.directory) then writes there, not into the repo.
