@@ -3,25 +3,14 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-MANUAL_STEPS_FILE="$(mktemp)"
-manual_step() {
-  local line
-  for line in "$@"; do
-    echo "$line"
-    echo "$line" >> "$MANUAL_STEPS_FILE"
-  done
-}
-show_manual_steps() {
-  if [[ -s "$MANUAL_STEPS_FILE" ]]; then
-    echo ""
-    echo "════════════════════════════════════════════"
-    echo "  Manual steps to complete:"
-    echo "════════════════════════════════════════════"
-    cat "$MANUAL_STEPS_FILE"
-  fi
-  rm -f "$MANUAL_STEPS_FILE"
-}
-trap show_manual_steps EXIT
+# Manual steps join the run's list (manual-step.sh). Run on its own
+# (`make macos`), this script keeps its own list and shows it at the end.
+if [[ -z "${MAC_SETUP_MANUAL_STEPS:-}" ]]; then
+  MAC_SETUP_MANUAL_STEPS="$(mktemp)"
+  export MAC_SETUP_MANUAL_STEPS
+  trap '"$SCRIPT_DIR/manual-step.sh" --show' EXIT
+fi
+manual_step() { "$SCRIPT_DIR/manual-step.sh" "$@"; }
 
 source "$SCRIPT_DIR/macos/finder.sh"
 source "$SCRIPT_DIR/macos/dock.sh"

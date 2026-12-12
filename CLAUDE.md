@@ -67,7 +67,7 @@ When the user ask changes, the goal is to update this macOs setup repo.
 ## Conventions
 
 - All shell scripts use `set -euo pipefail`.
-- Manual steps that can't be automated are echoed to stdout as reminders.
+- Manual steps that can't be automated go through `manual-step.sh` (`manual_step` in macos modules), never a plain echo: under `run-steps.sh`/`make sync`/bootstrap they are collected (env `MAC_SETUP_MANUAL_STEPS`) and printed once, deduplicated, at the very end. Automate a setting when possible, and only remind when a check shows it is still wrong.
 - The repo lives at `~/code/mac-setup`.
 - Secrets travel only in the encrypted DMG made by `secrets-export.sh` (AirDrop, never iCloud). The legacy `backup/` directory stays gitignored.
 - macOS defaults modules are sourced (not executed) by `macos-defaults.sh`, so they don't need their own shebang or `set -euo pipefail`.

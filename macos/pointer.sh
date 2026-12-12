@@ -13,7 +13,5 @@ if [[ "$(defaults read com.apple.universalaccess increaseContrast 2>/dev/null)" 
       "$(defaults read com.apple.universalaccess reduceTransparency 2>/dev/null)" != 1 ]]; then
   type manual_step &>/dev/null || manual_step() { local l; for l in "$@"; do echo "$l"; done; }
   manual_step \
-    "    ⚠️  Manual step: System Settings > Accessibility > Display" \
-    "    - Increase contrast: ON" \
-    "    - Reduce transparency: ON"
+    "System Settings > Accessibility > Display: turn on Increase contrast and Reduce transparency"
 fi

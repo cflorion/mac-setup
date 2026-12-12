@@ -26,6 +26,19 @@ if $keep_sudo; then
   trap 'kill "$keepalive_pid" 2>/dev/null || true' EXIT
 fi
 
+# Manual steps of every target go to one list, shown after everything else
+# (see manual-step.sh). A caller that already owns a list shows it itself.
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+own_list=false
+if [[ -z "${MAC_SETUP_MANUAL_STEPS:-}" ]]; then
+  MAC_SETUP_MANUAL_STEPS="$(mktemp)"
+  export MAC_SETUP_MANUAL_STEPS
+  own_list=true
+fi
+finish() {
+  if $own_list; then "$here/manual-step.sh" --show; fi
+}
+
 failed=()
 for target in "$@"; do
   echo ""
@@ -40,6 +53,8 @@ echo ""
 if (( ${#failed[@]} )); then
   echo "==> $label finished with failures: ${failed[*]}"
   echo "    Fix the cause, then re-run each one with: make <target>"
+  finish
   exit 1
 fi
 echo "==> $label complete!"
+finish

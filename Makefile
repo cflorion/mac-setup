@@ -40,8 +40,10 @@ update:
 sync:
 	@echo "==> Pulling mac-setup..."
 	@git pull --ff-only || echo "  ⚠️  Pull skipped (local changes or diverged branch); applying the current checkout."
-	@$(MAKE) --no-print-directory update
-	@./drift.sh
+	@export MAC_SETUP_MANUAL_STEPS="$$(mktemp)"; \
+		$(MAKE) --no-print-directory update; status=$$?; \
+		./drift.sh; \
+		./manual-step.sh --show; exit $$status
 
 # Read-only report: apps installed here but not in the repo, and the reverse
 drift:

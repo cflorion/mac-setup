@@ -13,6 +13,9 @@ WEBAPPS=(
   "Google Chat|https://chat.google.com/"
 )
 
+manual_step() { "$(dirname "$0")/manual-step.sh" "$@"; }
+created=()
+
 create_webapp() {
   local name="$1" url="$2"
   if [ -d "$HOME/Applications/$name.app" ]; then
@@ -66,14 +69,18 @@ on run argv
 end run
 APPLESCRIPT
   for _ in $(seq 1 20); do
-    [ -d "$HOME/Applications/$name.app" ] && { echo "  $name: created."; return 0; }
+    [ -d "$HOME/Applications/$name.app" ] && { echo "  $name: created."; created+=("$name"); return 0; }
     sleep 0.5
   done
-  echo "  $name: not created — do it by hand: Safari > File > Add to Dock on $url"
+  echo "  $name: not created."
+  manual_step "Safari web app $name: open $url in Safari, then File > Add to Dock"
 }
 
 echo "==> Safari web apps..."
 for entry in "${WEBAPPS[@]}"; do
-  create_webapp "${entry%%|*}" "${entry#*|}" || echo "  ${entry%%|*}: failed (grant Accessibility to this terminal, or add it by hand)."
+  create_webapp "${entry%%|*}" "${entry#*|}" ||
+    manual_step "Safari web app ${entry%%|*}: grant Accessibility to this terminal and re-run make safari-webapps, or open ${entry#*|} in Safari > File > Add to Dock"
 done
-echo "   Sign in once inside each new web app; accept its notifications there, not in Safari."
+if (( ${#created[@]} )); then
+  manual_step "Sign in once inside ${created[*]} (web app) and accept its notifications there, not in Safari"
+fi

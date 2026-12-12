@@ -62,7 +62,7 @@ When the user ask changes, the goal is to update this macOs setup repo.
 ## Conventions
 
 - All shell scripts use `set -euo pipefail`.
-- Manual steps that can't be automated are echoed to stdout as reminders.
+- Manual steps that can't be automated go through `manual-step.sh` (`manual_step` in macos modules), never a plain echo: under `run-steps.sh`/`make sync`/bootstrap they are collected (env `MAC_SETUP_MANUAL_STEPS`) and printed once, deduplicated, at the very end. Automate a setting when possible, and only remind when a check shows it is still wrong.
 - The repo lives at `~/code/mac-setup`.
 - Backup directory (`backup/`) is gitignored and contains SSH key snapshots.
 - Sketchybar is disabled by default, but its Lua config is preserved. It has C event providers (`helpers/event_providers/`) that compile via `make` — run `make sketchybar` to rebuild and re-enable it after changes.

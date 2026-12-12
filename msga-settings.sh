@@ -28,4 +28,4 @@ else
 fi
 chmod 600 "$DEST"
 echo "  msga settings applied (custom e-ink theme, large font, no emoji animation)."
-echo "  Manual: msga is not notarized; allow its first launch in System Settings > Privacy & Security > Open Anyway."
+"$REPO_DIR/manual-step.sh" "msga is not notarized: on its first launch, allow it in System Settings > Privacy & Security > Open Anyway"

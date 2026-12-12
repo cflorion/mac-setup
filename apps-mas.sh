@@ -28,6 +28,6 @@ done
 
 if (( ${#failed[@]} )); then
   echo "  ✗ Not installed: ${failed[*]}"
-  echo "    Sign in to the App Store app (Store > Sign In), then run: make mas"
+  "$(dirname "$0")/manual-step.sh" "App Store: sign in (Store > Sign In), then run: make mas"
   exit 1
 fi

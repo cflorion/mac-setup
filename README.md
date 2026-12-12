@@ -40,8 +40,9 @@ The role file `~/.config/mac-setup/role` (`desktop` or `laptop`, set by the
 bootstrap or `make role ROLE=…`) keeps home-only jobs off the laptop: the
 Somneo sync and the daily trackers visit.
 
-> Some settings require a manual step: they are printed in the terminal
-> with the `⚠️  Manual step:` marker.
+> Some settings require a manual step. They are gathered, without duplicates,
+> in one **⚠️ To do by hand** list printed at the very end of `make install`,
+> `make update` and `make sync`: only the end of the output needs reading.
 
 ---
 

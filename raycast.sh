@@ -56,9 +56,9 @@ fi
 # Reminders (Raycast only lets you do these by hand)
 # -----------------------------------------------------------------------------
 
-echo "==> Manual step: Meh+I (GitHub My Issues) and Meh+N (issue cflorion/ioniontv#81) are"
-echo "   AeroSpace bindings opening raycast:// deeplinks (dotfiles/aerospace/aerospace.toml)."
-echo "   On their first use Raycast shows 'Request to run …': choose 'Always Run Command'."
+"$(dirname "$0")/manual-step.sh" \
+  "Raycast: the first time you press Meh+I and Meh+N, answer 'Always Run Command'" \
+  "(skhd opens raycast:// deeplinks, see dotfiles/skhd/skhdrc)"
 
 # -----------------------------------------------------------------------------
 # TODO (manual steps)

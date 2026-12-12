@@ -63,9 +63,13 @@ cd "$REPO_DIR"
 
 echo "==> Running full install via Makefile"
 # Keep going after a failed step: run-steps.sh lists failures at the end.
+# One list of manual steps for the whole bootstrap, shown last (manual-step.sh).
+MAC_SETUP_MANUAL_STEPS="$(mktemp)"
+export MAC_SETUP_MANUAL_STEPS
 make install || true
 
+./manual-step.sh "Restore secrets: AirDrop the mac-secrets DMG here, then run: cd ~/code/mac-setup && make secrets-import" \
+  "Log out and back in: some settings only apply then"
 echo ""
-echo "==> Done. Some changes may require logging out or restarting."
-echo "    Next: make secrets-import (see README). If the App Store step failed,"
-echo "    sign in to the App Store app and run: make mas"
+echo "==> Done."
+./manual-step.sh --show
