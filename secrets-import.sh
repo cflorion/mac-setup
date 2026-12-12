@@ -13,8 +13,12 @@ DMG="${1:-}"
 if [[ -z "$DMG" ]]; then
   DMG="$(/bin/ls -t "$HOME"/Downloads/mac-secrets-*.dmg "$HOME"/Desktop/mac-secrets-*.dmg 2>/dev/null | head -1 || true)"
 fi
-if [[ -z "$DMG" || ! -e "$DMG" ]]; then
-  echo "==> No mac-secrets-*.dmg found. Pass its path: make secrets-import DMG=/path/to.dmg" >&2
+if [[ -n "$DMG" && ! -e "$DMG" ]]; then
+  echo "==> $DMG does not exist on this Mac (AirDrop it here first)." >&2
+  exit 1
+fi
+if [[ -z "$DMG" ]]; then
+  echo "==> No mac-secrets-*.dmg found in ~/Downloads or ~/Desktop. Pass its path: make secrets-import DMG=/path/to.dmg" >&2
   exit 1
 fi
 
