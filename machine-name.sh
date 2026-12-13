@@ -9,7 +9,8 @@
 #   ./machine-name.sh set NAME   write ~/.config/mac-setup/name, the role that
 #                                goes with it, and apply the name
 #   ./machine-name.sh apply      give the Mac the name mac-NAME (computer name,
-#                                local host name, host name); needs sudo
+#                                local host name, host name; needs sudo) and
+#                                the same name in Tailscale when it is installed
 #   ./machine-name.sh get        print the name (nothing when unset)
 #
 # The role file stays the switch for home-only jobs: `make role` after
@@ -40,6 +41,7 @@ apply() {
     return 0
   fi
   host="mac-$name"
+  tailscale_name "$host"
   current=$(scutil --get ComputerName 2>/dev/null || true)
   if [[ "$current" == "$host" && "$(scutil --get LocalHostName 2>/dev/null || true)" == "$host" \
     && "$(scutil --get HostName 2>/dev/null || true)" == "$host" ]]; then
@@ -50,6 +52,20 @@ apply() {
   sudo scutil --set ComputerName "$host"
   sudo scutil --set LocalHostName "$host"
   sudo scutil --set HostName "$host"
+}
+
+# Tailscale keeps the hostname it saw first, and a name edited in its admin
+# console no longer follows the OS: set it explicitly. Offline or signed out,
+# it is left for the next make install.
+tailscale_name() {
+  local cli=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+  [[ -x "$cli" ]] || cli=$(command -v tailscale || true)
+  [[ -n "$cli" ]] || return 0
+  if "$cli" set --hostname="$1" >/dev/null 2>&1; then
+    echo "   Tailscale: $1"
+  else
+    "$here/manual-step.sh" "Tailscale: sign in, then run make name NAME=${1#mac-} again"
+  fi
 }
 
 set_name() {
