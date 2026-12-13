@@ -9,6 +9,7 @@ set -euo pipefail
 APPS=(
   "1289583905 Pixelmator Pro"
   "361304891 Numbers"
+  "1663047912 Screens 5"
   "899247664 TestFlight"
   "497799835 Xcode"
 )
