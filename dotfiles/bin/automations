@@ -1,0 +1,5 @@
+#!/bin/bash
+# Refresh and open the page listing every background automation of this Mac
+# (mac-setup automations/automations.py; also refreshed every 10 min by launchd).
+set -euo pipefail
+exec /usr/bin/python3 "$HOME/code/mac-setup/automations/automations.py" --open
