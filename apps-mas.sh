@@ -3,6 +3,7 @@
 # apps-mas.sh - Install the Mac App Store apps. Needs a manual sign-in to the
 # App Store app first (mas cannot sign in). Already-installed apps are skipped,
 # a failed install does not stop the others, and Xcode (several GB) comes last.
+# mas 7 asks for the sudo password itself, so run it from a terminal.
 #
 set -euo pipefail
 
@@ -24,7 +25,9 @@ for entry in "${APPS[@]}"; do
     continue
   fi
   echo "  Installing $name..."
-  mas install "$id" || failed+=("$name")
+  # mas 7: `install` only re-downloads an app this Apple ID already got;
+  # `get` obtains a free app never got before (e.g. Screens 5).
+  mas install "$id" 2>/dev/null || mas get "$id" || failed+=("$name")
 done
 
 if (( ${#failed[@]} )); then
