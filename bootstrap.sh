@@ -4,7 +4,8 @@
 # Can be run standalone via:
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/cflorion/mac-setup/main/bootstrap.sh)"
 #
-# Set MAC_ROLE=desktop or MAC_ROLE=laptop to skip the role question.
+# Set MAC_NAME=old|glossy|mat to skip the name question (old is the home Mac,
+# role desktop; the others are laptops). MAC_ROLE=desktop|laptop overrides the role.
 # For ongoing updates, use: make sync
 #
 set -euo pipefail
@@ -12,6 +13,7 @@ set -euo pipefail
 REPO_URL="https://github.com/cflorion/mac-setup.git"
 REPO_DIR="$HOME/code/mac-setup"
 ROLE_FILE="$HOME/.config/mac-setup/role"
+NAME_FILE="$HOME/.config/mac-setup/name"
 
 echo "==> Checking sudo access"
 sudo -v
@@ -20,15 +22,19 @@ sudo -v
 # echo "==> Updating macOS"
 # sudo softwareupdate --install --all || true
 
-echo "==> This Mac's role"
-role="${MAC_ROLE:-$(cat "$ROLE_FILE" 2>/dev/null || true)}"
-while [[ "$role" != desktop && "$role" != laptop ]]; do
-  read -r -p "   desktop (home Mac: Somneo sync, daily trackers) or laptop? [laptop] " role
-  role="${role:-laptop}"
+echo "==> This Mac's name"
+name="${MAC_NAME:-$(cat "$NAME_FILE" 2>/dev/null || true)}"
+while [[ "$name" != old && "$name" != glossy && "$name" != mat ]]; do
+  read -r -p "   old (M1 Max at home), glossy (glossy screen) or mat (nano-texture screen)? " name
 done
+role="${MAC_ROLE:-}"
+if [[ "$role" != desktop && "$role" != laptop ]]; then
+  [[ "$name" == old ]] && role=desktop || role=laptop
+fi
 mkdir -p "$(dirname "$ROLE_FILE")"
+echo "$name" > "$NAME_FILE"
 echo "$role" > "$ROLE_FILE"
-echo "   $role"
+echo "   mac-$name ($role)"
 
 echo "==> Installing Command Line Tools if missing"
 if ! xcode-select -p >/dev/null 2>&1; then

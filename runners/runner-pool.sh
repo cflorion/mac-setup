@@ -14,8 +14,9 @@
 # one: a runner never sits idle long enough for GitHub to delete it, and
 # nothing has to be re-configured when a repository moves.
 #
-# Each runner also gets the labels self-hosted, macOS, ARM64 and mac-ROLE
-# (mac-desktop / mac-laptop). Jobs run natively on the Mac, as this user.
+# Each runner also gets the labels self-hosted, macOS, ARM64, mac-ROLE
+# (mac-desktop / mac-laptop) and mac-NAME (mac-old / mac-glossy / mac-mat,
+# when `make name` was run). Jobs run natively on the Mac, as this user.
 #
 #   install     write the LaunchAgent, register the groups in RunnerBar, start
 #   uninstall   stop, remove idle registrations, remove the LaunchAgent
@@ -38,6 +39,7 @@ readonly self="$here/runner-pool.sh"
 readonly config_dir="$HOME/.config/mac-setup"
 readonly conf="$config_dir/runners.conf"
 readonly role_file="$config_dir/role"
+readonly name_file="$config_dir/name"
 readonly data="$HOME/.local/share/runner-pool"
 readonly template="$data/template"
 readonly slots_dir="$data/slots"
@@ -151,6 +153,9 @@ slot_loop() {
 
   local args=(-f "labels[]=self-hosted" -f "labels[]=macOS" -f "labels[]=ARM64"
     -f "labels[]=mac-$(role)")
+  local machine
+  machine=$(cat "$name_file" 2>/dev/null || true)
+  case "$machine" in old | glossy | mat) args+=(-f "labels[]=mac-$machine") ;; esac
   local extra
   if [[ "$labels" != - ]]; then
     IFS=, read -r -a extra <<<"$labels"

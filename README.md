@@ -14,7 +14,8 @@ A single line to paste in Terminal:
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/cflorion/mac-setup/main/bootstrap.sh)"
 ```
 
-It asks whether this Mac is the **desktop** (home Mac) or a **laptop**,
+It asks this Mac's name: **old** (the M1 Max at home), **glossy** or **mat**
+(after the screen),
 installs the Command Line Tools + Homebrew, clones this repo into
 `~/code/mac-setup`, then runs `make install` (everything else). A failed step
 does not stop the others: they are listed at the end, to re-run one by one.
@@ -36,9 +37,12 @@ The repo is the single source of truth. When you install or remove an app on
 one Mac, put it in the `Brewfile` (or `apps-mas.sh`), commit, and run
 `make sync` on the other Mac. `make drift` lists what differs from the repo.
 
-The role file `~/.config/mac-setup/role` (`desktop` or `laptop`, set by the
-bootstrap or `make role ROLE=…`) keeps home-only jobs off the laptop: the
-Somneo sync and the daily trackers visit.
+Each Mac is named after its screen and called `mac-NAME` on the network:
+`mac-old` (the M1 Max at home), `mac-glossy` (glossy screen) and `mac-mat`
+(nano-texture screen). `make name NAME=…` sets it, with the role that goes
+with it in `~/.config/mac-setup/role`: `desktop` for old, `laptop` for the
+others (`make role ROLE=…` overrides it). The role keeps home-only jobs on one
+Mac: the Somneo sync and the daily trackers visit.
 
 > Some settings require a manual step. They are gathered, without duplicates,
 > in one **⚠️ To do by hand** list printed at the very end of `make install`,
@@ -54,7 +58,8 @@ Somneo sync and the daily trackers visit.
 | `make sync` | Pull the repo, apply it (`make update`), then show the drift |
 | `make update` | Fast update: Homebrew, Node, dotfiles, macOS settings |
 | `make drift` | List apps installed here but not in the repo, and the reverse |
-| `make role ROLE=desktop\|laptop` | Set this Mac's role |
+| `make name NAME=old\|glossy\|mat` | Name this Mac (and set its role) |
+| `make role ROLE=desktop\|laptop` | Override this Mac's role |
 | `make secrets-export` | Pack the secrets into an encrypted image for a new Mac |
 | `make secrets-import` | Restore them from that image (`DMG=…` to pick one) |
 

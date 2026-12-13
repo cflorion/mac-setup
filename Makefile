@@ -1,16 +1,18 @@
 DOTFILES_DIR := $(shell pwd)/dotfiles
 CONFIG_DIR := $(HOME)/.config
 
-# This Mac's role, read from a local file written by bootstrap.sh or `make role`:
-#   desktop  the M1 Max at home: also runs the home-only jobs below
-#   laptop   the travelling Mac (default): skips them
+# This Mac's name (old, glossy, mat: see machine-name.sh), set by bootstrap.sh
+# or `make name`, which also writes the role that goes with it.
+# This Mac's role, read from a local file written by `make name` or `make role`:
+#   desktop  the home Mac (old): also runs the home-only jobs below
+#   laptop   the travelling Macs (glossy, mat; default): skip them
 ROLE_FILE := $(HOME)/.config/mac-setup/role
 ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired brew open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods
+INSTALL_STEPS := retired machine-name brew open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods
 UPDATE_STEPS := retired brew node link agents skhd macos automations safari-webapps claude-mods
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
@@ -20,7 +22,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift role retired link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
+.PHONY: all install update sync drift name machine-name role retired link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-e-ink
 
@@ -28,7 +30,7 @@ all: install
 
 # Full setup for a new machine (asks for the sudo password once)
 install:
-	@echo "==> Installing a $(ROLE) Mac"
+	@echo "==> Installing $$(./machine-name.sh get | sed 's/^/mac-/;s/$$/, /')a $(ROLE) Mac"
 	@./run-steps.sh --sudo "Setup" $(INSTALL_STEPS) mas
 
 # Fast update for daily use
@@ -49,7 +51,16 @@ sync:
 drift:
 	@./drift.sh
 
-# Set this Mac's role: make role ROLE=desktop | make role ROLE=laptop
+# Name this Mac (old | glossy | mat): writes the name and its role, and renames
+# the Mac mac-NAME (asks for the sudo password)
+name:
+	@./machine-name.sh set "$(NAME)"
+
+# Give the Mac its saved name again (step of make install)
+machine-name:
+	@./machine-name.sh apply
+
+# Override the role that `make name` set: make role ROLE=desktop | make role ROLE=laptop
 role:
 	@case "$(ROLE)" in desktop|laptop) ;; *) echo "ROLE must be desktop or laptop" >&2; exit 1;; esac
 	@mkdir -p "$(dir $(ROLE_FILE))"

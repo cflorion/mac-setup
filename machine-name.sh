@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+#
+# machine-name.sh - The name of this Mac, after its screen.
+#
+#   old      the M1 Max at home (the home Mac: role desktop)
+#   glossy   the MacBook Pro with a classic glossy screen (role laptop)
+#   mat      the Mac with a nano-texture screen, arriving January 2027 (role laptop)
+#
+#   ./machine-name.sh set NAME   write ~/.config/mac-setup/name, the role that
+#                                goes with it, and apply the name
+#   ./machine-name.sh apply      give the Mac the name mac-NAME (computer name,
+#                                local host name, host name); needs sudo
+#   ./machine-name.sh get        print the name (nothing when unset)
+#
+# The role file stays the switch for home-only jobs: `make role` after
+# `make name` overrides it (e.g. when Mat becomes the home Mac).
+#
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+config_dir="$HOME/.config/mac-setup"
+name_file="$config_dir/name"
+role_file="$config_dir/role"
+
+valid() {
+  case "$1" in old | glossy | mat) return 0 ;; *) return 1 ;; esac
+}
+
+get() {
+  local value
+  value=$(cat "$name_file" 2>/dev/null || true)
+  if valid "$value"; then printf '%s\n' "$value"; fi
+}
+
+apply() {
+  local name host current
+  name=$(get)
+  if [[ -z "$name" ]]; then
+    "$here/manual-step.sh" "Name this Mac: make name NAME=old|glossy|mat"
+    return 0
+  fi
+  host="mac-$name"
+  current=$(scutil --get ComputerName 2>/dev/null || true)
+  if [[ "$current" == "$host" && "$(scutil --get LocalHostName 2>/dev/null || true)" == "$host" \
+    && "$(scutil --get HostName 2>/dev/null || true)" == "$host" ]]; then
+    echo "   This Mac is already called $host"
+    return 0
+  fi
+  echo "==> Naming this Mac $host (was ${current:-unset})"
+  sudo scutil --set ComputerName "$host"
+  sudo scutil --set LocalHostName "$host"
+  sudo scutil --set HostName "$host"
+}
+
+set_name() {
+  local name=${1:-}
+  valid "$name" || {
+    echo "NAME must be old, glossy or mat" >&2
+    exit 1
+  }
+  mkdir -p "$config_dir"
+  printf '%s\n' "$name" >"$name_file"
+  if [[ "$name" == old ]]; then
+    echo desktop >"$role_file"
+  else
+    echo laptop >"$role_file"
+  fi
+  echo "==> This Mac is $name ($(cat "$role_file") role)"
+  apply
+}
+
+case "${1:-}" in
+  set) set_name "${2:-}" ;;
+  apply) apply ;;
+  get) get ;;
+  *)
+    echo "usage: $0 set NAME | apply | get" >&2
+    exit 1
+    ;;
+esac
