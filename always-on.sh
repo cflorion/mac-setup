@@ -40,9 +40,11 @@ if tailscale status >/dev/null 2>&1; then
   echo "   Signed in: $(tailscale status --peers=false | awk 'NR==1 {print $2}')"
 else
   echo "   Sign in to Tailscale: open the link printed below"
-  # --operator lets this user run `tailscale set` without sudo.
-  sudo tailscale up --hostname=mac-old --operator="$USER" --timeout=5m ||
-    "$here/manual-step.sh" "Tailscale (Old): sudo tailscale up --hostname=mac-old --operator=$USER" \
+  # --operator lets this user run `tailscale set` without sudo. --reset
+  # because the daemon may keep settings from an earlier setup
+  # (e.g. --accept-routes), and `tailscale up` refuses to run without them.
+  sudo tailscale up --reset --hostname=mac-old --operator="$USER" --accept-routes --timeout=5m ||
+    "$here/manual-step.sh" "Tailscale (Old): sudo tailscale up --reset --hostname=mac-old --operator=$USER --accept-routes" \
       "then delete the former entry of this Mac in https://login.tailscale.com/admin/machines"
 fi
 
