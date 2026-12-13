@@ -44,7 +44,8 @@ with it in `~/.config/mac-setup/role`: `desktop` for old, `laptop` for the
 others (`make role ROLE=…` overrides it). The role keeps home-only jobs on one
 Mac: the Somneo sync and the daily trackers visit. Old also stays reachable
 after a restart, before anyone logs in (`make always-on`: Tailscale as a
-system daemon, FileVault off).
+system daemon, FileVault off). It never sleeps; only its display turns off,
+after 2 minutes idle or as soon as a Screens session ends.
 
 > Some settings require a manual step. They are gathered, without duplicates,
 > in one **⚠️ To do by hand** list printed at the very end of `make install`,

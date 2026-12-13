@@ -9,6 +9,9 @@
 #   - FileVault is turned off: with it on, a restart stops at the disk unlock
 #     screen, before macOS and the network start.
 #   - The Mac starts again by itself after a power cut.
+#   - The Mac never sleeps (sleep 0, disksleep 0), only its display does:
+#     after 2 min idle, and right away when a screen sharing session (Screens)
+#     ends, through the LaunchDaemon in always-on/.
 #
 # Does nothing on the other Macs. Needs sudo. Run it at home, not over
 # Tailscale: switching from the app to the daemon drops the connection.
@@ -61,3 +64,26 @@ if [[ "$(pmset -g | awk '/autorestart/ {print $2}')" != 1 ]]; then
   sudo pmset -a autorestart 1
 fi
 echo "   autorestart on"
+
+echo "==> Never sleep, only the display"
+want="sleep 0 disksleep 0 displaysleep 2"
+have=$(pmset -g | awk '$1 == "sleep" || $1 == "disksleep" || $1 == "displaysleep" {print $1, $2}' | sort | xargs)
+if [[ "$have" != "disksleep 0 displaysleep 2 sleep 0" ]]; then
+  sudo pmset -a $want
+fi
+echo "   $want"
+
+echo "==> Display off when screen sharing ends"
+label=io.github.cflorion.screen-off-after-sharing
+dir="/Library/Application Support/mac-setup"
+plist=/Library/LaunchDaemons/$label.plist
+# Copied out of the repo: a root daemon must not run a file the user can edit.
+if ! cmp -s "$here/always-on/screen-off-after-sharing.sh" "$dir/screen-off-after-sharing.sh" ||
+  ! cmp -s "$here/launchd/$label.plist" "$plist"; then
+  sudo mkdir -p "$dir"
+  sudo install -m 755 -o root -g wheel "$here/always-on/screen-off-after-sharing.sh" "$dir/"
+  sudo install -m 644 -o root -g wheel "$here/launchd/$label.plist" "$plist"
+  sudo launchctl bootout system/$label 2>/dev/null || true
+  sudo launchctl bootstrap system "$plist"
+fi
+echo "   $label running"
