@@ -12,7 +12,7 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods
 UPDATE_STEPS := retired brew node link agents skhd macos automations safari-webapps claude-mods
 # Home-only: one Somneo and one daily tracker visit are enough.
 DESKTOP_STEPS := trackers somneo-sleep-sync
@@ -22,7 +22,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift name machine-name role retired link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
+.PHONY: all install update sync drift name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-e-ink
 
@@ -59,6 +59,11 @@ name:
 # Give the Mac its saved name again (step of make install)
 machine-name:
 	@./machine-name.sh apply
+
+# Old only: Tailscale as a system daemon, FileVault off, restart after a power
+# cut, so the home Mac stays reachable after a restart (always-on.sh)
+always-on:
+	@./always-on.sh
 
 # Override the role that `make name` set: make role ROLE=desktop | make role ROLE=laptop
 role:

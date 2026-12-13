@@ -42,7 +42,9 @@ Each Mac is named after its screen and called `mac-NAME` on the network:
 (nano-texture screen). `make name NAME=…` sets it, with the role that goes
 with it in `~/.config/mac-setup/role`: `desktop` for old, `laptop` for the
 others (`make role ROLE=…` overrides it). The role keeps home-only jobs on one
-Mac: the Somneo sync and the daily trackers visit.
+Mac: the Somneo sync and the daily trackers visit. Old also stays reachable
+after a restart, before anyone logs in (`make always-on`: Tailscale as a
+system daemon, FileVault off).
 
 > Some settings require a manual step. They are gathered, without duplicates,
 > in one **⚠️ To do by hand** list printed at the very end of `make install`,
