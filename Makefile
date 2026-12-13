@@ -22,7 +22,7 @@ endif
 
 .PHONY: all install update sync drift role retired link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto \
-	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-e-ink
+	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-e-ink
 
 all: install
 
@@ -122,6 +122,9 @@ macos-control-center:
 
 macos-pointer:
 	@bash -euo pipefail -c 'source ./macos/pointer.sh'
+
+macos-safari:
+	@bash -euo pipefail -c 'source ./macos/safari.sh'
 
 macos-e-ink:
 	@bash -euo pipefail -c 'source ./macos/e-ink.sh && killall Finder || true'
