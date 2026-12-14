@@ -1,7 +1,5 @@
 import type { Register, ThemeSetArgs } from 'claude-code'
 
-import { execFileSync } from 'node:child_process'
-
 import { makeColors } from './make-colors.js'
 
 // Two looks in one theme; the app keeps following the system's light/dark mode.
@@ -12,7 +10,10 @@ import { makeColors } from './make-colors.js'
 // black glares and halos, below ~80 % it gets harder to read. Then two greys,
 // #bdbdbd and #8f8f8f (still 6:1). Borders and separators are drawn from the
 // lightest grey (gray-0) at low opacity, so pinning gray-0 to the text color
-// keeps them faint; make-colors warns that they are under the design system's
+// keeps them faint, and `contrast: 'more'` stays off (it drew the separators
+// #8c8c8c; it covers both modes, so light mode lost it too, and reading the
+// system mode from this hook through child_process made the app drop the
+// theme). make-colors warns that borders are under the design system's
 // contrast, which is the point. Accents are softer than stock.
 //
 // Light: made for a color e-ink screen (Kaleido: a black-and-white panel under
@@ -95,34 +96,17 @@ const { theme, problems } = makeColors({
   },
 })
 
-// Light (e-ink) wants stronger borders and focus rings, dark (OLED) faint ones.
-// `contrast` covers both modes, so it follows the mode showing when the session
-// starts; a mode switched later is picked up by the next session.
-function systemIsLight(): boolean {
-  if (process.platform !== 'darwin') return false
-  try {
-    return !execFileSync('defaults', ['read', '-g', 'AppleInterfaceStyle'], { encoding: 'utf8' }).includes('Dark')
-  } catch {
-    // The key only exists in dark mode.
-    return true
-  }
-}
-
 // The ground under the whole window is the page color of the mode showing, so
 // the translucent sidebar sits on pure black in dark mode instead of a grey.
-function colorsFor(light: boolean): ThemeSetArgs {
-  return { colors: light ? { ...theme, contrast: 'more' } : theme, backdrop: { color: 'surface-0' } }
-}
+const COLORS: ThemeSetArgs = { colors: theme, backdrop: { color: 'surface-0' } }
 
 // The person's bubble has the page's color, so a thin outline marks it: near
 // black on white, grey on black.
-function lookFor(light: boolean): ThemeSetArgs {
-  return {
-    ...colorsFor(light),
-    style: {
-      UserMessage: { backgroundColor: 'surface-0', color: 'text-primary', borderColor: 'text-muted', borderWidth: 1 },
-    },
-  }
+const LOOK: ThemeSetArgs = {
+  ...COLORS,
+  style: {
+    UserMessage: { backgroundColor: 'surface-0', color: 'text-primary', borderColor: 'text-muted', borderWidth: 1 },
+  },
 }
 
 export const register: Register = on => {
@@ -133,14 +117,12 @@ export const register: Register = on => {
       $.ui.toast(unpainted)
     }
 
-    const light = systemIsLight()
-
     try {
-      await $.theme.set(lookFor(light))
+      await $.theme.set(LOOK)
     } catch (error) {
       // A build that takes no `style`: keep the colors.
       $.ui.log(String(error))
-      await $.theme.set(colorsFor(light))
+      await $.theme.set(COLORS)
     }
 
     return next(e)
