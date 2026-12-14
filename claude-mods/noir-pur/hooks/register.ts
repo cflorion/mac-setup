@@ -4,9 +4,14 @@ import { makeColors } from './make-colors.js'
 
 // Two looks in one theme; the app keeps following the system's light/dark mode.
 //
-// Dark: pure black (#000000) behind every text. The page, cards, panels and
-// menus all share it, so only the borders separate them. Text is white, then
-// two greys that stay above 10:1 on black.
+// Dark: made for an OLED screen and tired eyes, so as few lit pixels as
+// possible. Pure black (#000000) behind every text: the page, cards, panels
+// and menus all share it. Text is a soft white (#d9d9d9, 85 %): pure white on
+// black glares and halos, below ~80 % it gets harder to read. Then two greys,
+// #bdbdbd and #8f8f8f (still 6:1). Borders and separators are drawn from the
+// lightest grey (gray-0) at low opacity, so pinning gray-0 to the text color
+// keeps them faint; make-colors warns that they are under the design system's
+// contrast, which is the point. Accents are softer than stock.
 //
 // Light: made for a color e-ink screen (Kaleido: a black-and-white panel under
 // a color filter, 16 grey levels, washed-out colors, half the resolution in
@@ -17,6 +22,7 @@ import { makeColors } from './make-colors.js'
 // meaning that the words already carry.
 const BLACK = '#000000'
 const WHITE = '#ffffff'
+const SOFT_WHITE = '#d9d9d9'
 
 const { theme, problems } = makeColors({
   label: 'Noir pur',
@@ -65,17 +71,26 @@ const { theme, problems } = makeColors({
     },
   },
   dark: {
-    roles: { accent: '#6cb6ff', danger: '#ff6b6b', success: '#5fd38d', warning: '#f0b429', pro: '#c49bff' },
+    roles: {
+      // fillShade 400: a lighter fill, so the black text on buttons stays above 4.5:1.
+      accent: { seed: '#6aa6d6', fillShade: 400 },
+      danger: { seed: '#e87575', fillShade: 400 },
+      success: '#5cb87f',
+      warning: '#c9a13d',
+      pro: '#a98bd9',
+    },
     gray: {
       anchors: {
         'surface-0': BLACK,
         'surface-1': BLACK,
         'surface-2': BLACK,
         'surface-3': BLACK,
-        'text-primary': WHITE,
-        'text-secondary': '#e0e0e0',
-        'text-muted': '#b8b8b8',
+        'text-primary': SOFT_WHITE,
+        'text-secondary': '#bdbdbd',
+        'text-muted': '#8f8f8f',
       },
+      // The base of every border, ring and hover fill in dark mode.
+      stops: { 0: SOFT_WHITE },
     },
   },
 })
