@@ -12,6 +12,8 @@
 #   - The Mac never sleeps (sleep 0, disksleep 0), only its display does:
 #     after 2 min idle, and right away when a screen sharing session (Screens)
 #     ends, through the LaunchDaemon in always-on/.
+#   - The screen never locks: no session password when the display or the
+#     screen saver comes back (sysadminctl -screenLock off).
 #
 # Does nothing on the other Macs. Needs sudo. Run it at home, not over
 # Tailscale: switching from the app to the daemon drops the connection.
@@ -87,3 +89,17 @@ if ! cmp -s "$here/always-on/screen-off-after-sharing.sh" "$dir/screen-off-after
   sudo launchctl bootstrap system "$plist"
 fi
 echo "   $label running"
+
+echo "==> No password when the display wakes"
+# macOS ignores the old com.apple.screensaver askForPassword keys: only
+# sysadminctl changes this, run as the user (not sudo), with their password.
+if sysadminctl -screenLock status 2>&1 | grep -q "screenLock is off"; then
+  echo "   screen lock off"
+elif [[ -t 0 ]]; then
+  echo "   Turning the screen lock off (type your Mac session password)"
+  sysadminctl -screenLock off -password - ||
+    "$here/manual-step.sh" "Screen lock (Old): sysadminctl -screenLock off -password -"
+else
+  "$here/manual-step.sh" "Screen lock (Old): sysadminctl -screenLock off -password -" \
+    "or System Settings > Lock Screen > Require password after screen saver begins or display is turned off: Never"
+fi
