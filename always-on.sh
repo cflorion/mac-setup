@@ -107,15 +107,35 @@ else
 fi
 
 echo "==> Open the session by itself after a restart"
+# `sysadminctl -autologin set` hangs after the password on recent macOS, so
+# this writes what it would: /etc/kcpassword (the password XOR-ed with
+# Apple's fixed key, padded to 12 bytes) and loginwindow's autoLoginUser.
 user=$(id -un)
-if [[ "$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null)" == "$user" ]]; then
+if [[ "$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null)" == "$user" ]] &&
+  sudo test -s /etc/kcpassword; then
   echo "   auto-login: $user"
-elif fdesetup status | grep -q "FileVault is Off" && [[ -t 0 ]]; then
-  echo "   Turning auto-login on for $user (type your Mac session password)"
-  sudo sysadminctl -autologin set -userName "$user" -password - ||
-    "$here/manual-step.sh" "Auto-login (Old): sudo sysadminctl -autologin set -userName $user -password -"
-else
-  # FileVault still decrypting, or no terminal to type the password.
-  "$here/manual-step.sh" "Auto-login (Old), once FileVault is fully off: sudo sysadminctl -autologin set -userName $user -password -" \
+elif ! fdesetup status | grep -q "FileVault is Off"; then
+  "$here/manual-step.sh" "Auto-login (Old): re-run make always-on once FileVault is fully off"
+elif [[ ! -t 0 ]]; then
+  "$here/manual-step.sh" "Auto-login (Old): run make always-on in a terminal" \
     "or System Settings > Users & Groups > Automatically log in as: $user"
+else
+  read -rsp "   Turning auto-login on for $user. Mac session password: " pw
+  echo
+  if ! dscl . -authonly "$user" "$pw" >/dev/null 2>&1; then
+    unset pw
+    "$here/manual-step.sh" "Auto-login (Old): wrong password, re-run make always-on"
+  else
+    PW="$pw" perl -e '
+      my @k = (0x7D,0x89,0x52,0x23,0xD2,0xBC,0xDD,0xEA,0xA3,0xB9,0x1F);
+      my $p = $ENV{PW}; my $r = length($p) % 12;
+      $p .= "\0" x (12 - $r) if $r;
+      my $i = 0; print join "", map { chr(ord($_) ^ $k[$i++ % 11]) } split //, $p;
+    ' | sudo tee /etc/kcpassword >/dev/null
+    unset pw
+    sudo chown root:wheel /etc/kcpassword
+    sudo chmod 600 /etc/kcpassword
+    sudo defaults write /Library/Preferences/com.apple.loginwindow autoLoginUser "$user"
+    echo "   auto-login: $user"
+  fi
 fi
