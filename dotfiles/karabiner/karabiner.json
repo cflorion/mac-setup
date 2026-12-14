@@ -139,24 +139,10 @@
                         ]
                     },
                     {
-                        "description": "CapsLock while Caps Lock is on → turn Caps Lock off (unsticks it)",
+                        "description": "CapsLock → Hyper (Cmd+Ctrl+Opt+Shift) / tap → Escape + Caps Lock off",
                         "manipulators": [
                             {
-                                "description": "The lock can get switched on while Karabiner is not grabbing the keyboard (restart after an upgrade, reconnect, remote screen sharing); the key is Hyper otherwise, so nothing else could switch it off",
-                                "from": {
-                                    "key_code": "caps_lock",
-                                    "modifiers": { "mandatory": ["caps_lock"], "optional": ["any"] }
-                                },
-                                "to": [{ "key_code": "caps_lock" }],
-                                "type": "basic"
-                            }
-                        ]
-                    },
-                    {
-                        "description": "CapsLock → Hyper (Cmd+Ctrl+Opt+Shift) / tap → Escape",
-                        "manipulators": [
-                            {
-                                "description": "CapsLock held → Hyper, tap → Escape",
+                                "description": "CapsLock held → Hyper, tap → Escape and caps-off (a Caps Lock switched on while Karabiner was not grabbing the keyboard is invisible to Karabiner, so the tap clears it at the system level)",
                                 "from": {
                                     "key_code": "caps_lock",
                                     "modifiers": { "optional": ["any"] }
@@ -167,7 +153,10 @@
                                         "modifiers": ["left_command", "left_control", "left_option"]
                                     }
                                 ],
-                                "to_if_alone": [{ "key_code": "escape" }],
+                                "to_if_alone": [
+                                    { "key_code": "escape" },
+                                    { "shell_command": "\"$HOME/.local/bin/caps-off\"" }
+                                ],
                                 "type": "basic"
                             }
                         ]
