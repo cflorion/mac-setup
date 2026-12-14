@@ -14,6 +14,8 @@
 #     ends, through the LaunchDaemon in always-on/.
 #   - The screen never locks: no session password when the display or the
 #     screen saver comes back (sysadminctl -screenLock off).
+#   - The session opens by itself after a restart (auto-login, possible
+#     only with FileVault off).
 #
 # Does nothing on the other Macs. Needs sudo. Run it at home, not over
 # Tailscale: switching from the app to the daemon drops the connection.
@@ -102,4 +104,18 @@ elif [[ -t 0 ]]; then
 else
   "$here/manual-step.sh" "Screen lock (Old): sysadminctl -screenLock off -password -" \
     "or System Settings > Lock Screen > Require password after screen saver begins or display is turned off: Never"
+fi
+
+echo "==> Open the session by itself after a restart"
+user=$(id -un)
+if [[ "$(defaults read /Library/Preferences/com.apple.loginwindow autoLoginUser 2>/dev/null)" == "$user" ]]; then
+  echo "   auto-login: $user"
+elif fdesetup status | grep -q "FileVault is Off" && [[ -t 0 ]]; then
+  echo "   Turning auto-login on for $user (type your Mac session password)"
+  sudo sysadminctl -autologin set -userName "$user" -password - ||
+    "$here/manual-step.sh" "Auto-login (Old): sudo sysadminctl -autologin set -userName $user -password -"
+else
+  # FileVault still decrypting, or no terminal to type the password.
+  "$here/manual-step.sh" "Auto-login (Old), once FileVault is fully off: sudo sysadminctl -autologin set -userName $user -password -" \
+    "or System Settings > Users & Groups > Automatically log in as: $user"
 fi
