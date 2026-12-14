@@ -139,6 +139,20 @@
                         ]
                     },
                     {
+                        "description": "CapsLock while Caps Lock is on → turn Caps Lock off (unsticks it)",
+                        "manipulators": [
+                            {
+                                "description": "The lock can get switched on while Karabiner is not grabbing the keyboard (restart after an upgrade, reconnect, remote screen sharing); the key is Hyper otherwise, so nothing else could switch it off",
+                                "from": {
+                                    "key_code": "caps_lock",
+                                    "modifiers": { "mandatory": ["caps_lock"], "optional": ["any"] }
+                                },
+                                "to": [{ "key_code": "caps_lock" }],
+                                "type": "basic"
+                            }
+                        ]
+                    },
+                    {
                         "description": "CapsLock → Hyper (Cmd+Ctrl+Opt+Shift) / tap → Escape",
                         "manipulators": [
                             {
