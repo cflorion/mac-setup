@@ -5,6 +5,8 @@ MAC_NAME = (File.read(File.expand_path("~/.config/mac-setup/name")).strip rescue
 tap "asmvik/formulae", trusted: { formula: "skhd" }
 tap "punarinta/msga", trusted: { cask: "msga" }
 tap "sozercan/repo", trusted: { cask: "kaset" }
+# tart depends on softnet (same tap), so both are trusted.
+tap "openai/tools", trusted: { formulae: ["tart", "softnet"] }
 
 # --- Dev tools ---
 brew "git"
@@ -45,6 +47,8 @@ brew "pgcli"
 brew "prometheus"
 brew "ipmitool"
 brew "lima-additional-guestagents"
+# Tart: macOS and Linux VMs on Apple silicon (github.com/openai/tart).
+brew "openai/tools/tart"
 brew "squashfs"
 brew "wireshark"
 
