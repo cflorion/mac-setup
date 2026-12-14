@@ -22,3 +22,25 @@ wires it into each tool). Change it there, never in a tool's own copy.
   belongs in mac-setup's `Brewfile`: say so instead.
 - When the task is done, delete what you created in the scratch folder and no
   longer need.
+
+## Florion's machines (Tailscale)
+
+All devices are on one tailnet; reach them as `<name>` or
+`<name>.tail4ab57a.ts.net` (e.g. `ssh mac-glossy`). Check with
+`tailscale status`. Snapshot of 14 December 2026:
+
+| Tailscale name | What it is |
+|---|---|
+| `mac-old` | MacBook Pro M1 Max, 64 GB (also its ComputerName/hostname) |
+| `mac-glossy` | the other Mac (macOS) |
+| `chezion-ovh` | Linux server at OVH |
+| `chezion-agent-vault` | Linux server, tagged device |
+| `ionphone` | Florion's iPhone |
+| `ipad165` | Florion's iPad |
+| `boox-tab` | BOOX tablet (Linux) |
+| `boox-palma` | BOOX Palma (Linux) |
+| `tabultracpro` | BOOX Tab Ultra C Pro (Android) |
+| `apple-tv` | Apple TV |
+
+Use these names, not IP addresses, in scripts and docs. When a device is
+added or renamed, update this table.
