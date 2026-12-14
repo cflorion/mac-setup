@@ -13,6 +13,10 @@ URLS=(
   https://zxxclub.com/
 )
 
+# Seulement sur mac-glossy (comme TRACKERS_MAC dans le Makefile) : un agent
+# resté installé sur un autre Mac ne fait plus rien.
+[[ "$(cat "$HOME/.config/mac-setup/name" 2>/dev/null)" == "glossy" ]] || exit 0
+
 STATE_DIR="$HOME/.local/state/trackers-daily"
 STAMP="$STATE_DIR/last-run"
 TODAY=$(date +%F)

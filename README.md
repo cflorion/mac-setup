@@ -42,7 +42,7 @@ Each Mac is named after its screen and called `mac-NAME` on the network:
 (nano-texture screen). `make name NAME=…` sets it, with the role that goes
 with it in `~/.config/mac-setup/role`: `desktop` for old, `laptop` for the
 others (`make role ROLE=…` overrides it). The role keeps home-only jobs on one
-Mac: the Somneo sync and the daily trackers visit. Old also stays reachable
+Mac: the Somneo sync. The daily trackers visit runs on Glossy only. Old also stays reachable
 after a restart, before anyone logs in (`make always-on`: Tailscale as a
 system daemon, FileVault off). It never sleeps; only its display turns off,
 after 2 minutes idle or as soon as a Screens session ends.
@@ -83,7 +83,7 @@ after 2 minutes idle or as soon as a Screens session ends.
 | `make macos-<module>` | Apply a single setting (see the list below) |
 | `make raycast` | Configure Raycast (frees Cmd+Space, imports the config) |
 | `make skhd` | (Re)start skhd, the global shortcuts of `dotfiles/skhd/skhdrc` (Hyper+letter apps) |
-| `make trackers` | Open the private trackers once a day (desktop only in `make install`) |
+| `make trackers` | Open the private trackers once a day (Glossy only; removes the agent elsewhere) |
 | `make somneo-sleep-sync` | Mirror the iPhone Sleep wake time to a Philips Somneo (desktop only) |
 
 `make macos-<module>` modules:

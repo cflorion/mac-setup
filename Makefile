@@ -12,10 +12,14 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods
-UPDATE_STEPS := retired brew node link agents skhd macos automations safari-webapps claude-mods
-# Home-only: one Somneo and one daily tracker visit are enough.
-DESKTOP_STEPS := trackers somneo-sleep-sync
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods trackers
+UPDATE_STEPS := retired brew node link agents skhd macos automations safari-webapps claude-mods trackers
+# Home-only: one Somneo is enough.
+DESKTOP_STEPS := somneo-sleep-sync
+
+# The tracker visits run on Glossy only, by name, not role (Florion's choice,
+# 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
+TRACKERS_MAC := glossy
 
 ifeq ($(ROLE),desktop)
 INSTALL_STEPS += $(DESKTOP_STEPS)
@@ -232,16 +236,22 @@ wezterm:
 
 # Open the private torrent trackers in Safari once a day (keeps accounts active).
 # The agent fires at login and hourly; the script's daily stamp makes it act once.
+# Glossy only (TRACKERS_MAC): on any other Mac this removes the agent.
 trackers:
-	@echo "==> Installing daily trackers opener..."
 	@mkdir -p $(HOME)/Library/LaunchAgents
 	@# Migrate: remove the hand-installed agent if present
 	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.trackers-daily.plist 2>/dev/null || true
 	@/bin/rm -f $(HOME)/Library/LaunchAgents/io.github.cflorion.trackers-daily.plist
-	@sed "s|__HOME__|$(HOME)|g" launchd/com.user.trackers-daily.plist > $(HOME)/Library/LaunchAgents/com.user.trackers-daily.plist
 	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.trackers-daily.plist 2>/dev/null || true
-	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.trackers-daily.plist
-	@echo "  Trackers opener registered! Stay logged in to each site in Safari."
+	@if [ "$$(./machine-name.sh get)" = "$(TRACKERS_MAC)" ]; then \
+		echo "==> Installing daily trackers opener (mac-$(TRACKERS_MAC))..."; \
+		sed "s|__HOME__|$(HOME)|g" launchd/com.user.trackers-daily.plist > $(HOME)/Library/LaunchAgents/com.user.trackers-daily.plist; \
+		launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.trackers-daily.plist; \
+		echo "  Trackers opener registered! Stay logged in to each site in Safari."; \
+	else \
+		/bin/rm -f $(HOME)/Library/LaunchAgents/com.user.trackers-daily.plist; \
+		echo "==> Trackers opener: mac-$(TRACKERS_MAC) only, not installed here"; \
+	fi
 
 # Build the EyeBreak menu-bar app (20-20-20 eye breaks) into ~/Applications
 # and start it at login. Needs only the Xcode Command Line Tools (swiftc).
