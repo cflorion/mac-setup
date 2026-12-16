@@ -1,17 +1,18 @@
 echo "==> Configuring Dock"
 defaults write com.apple.dock magnification -bool false
-defaults write com.apple.dock orientation -string "bottom"
 defaults write com.apple.dock mineffect -string "genie"
 defaults write com.apple.dock dblclickbehavior -string "Zoom"
 defaults write com.apple.dock minimize-to-application -bool false
-# mac-old (the home Mac, on a fixed screen) keeps a smaller Dock always shown;
+# mac-old (the home Mac, on a fixed screen) keeps a smaller Dock always shown, on the left;
 # the laptops hide it to save screen space (Florion's choice, 2026-12-16).
 if [ "$(cat "$HOME/.config/mac-setup/name" 2>/dev/null)" = "old" ]; then
   defaults write com.apple.dock tilesize -int 48
   defaults write com.apple.dock autohide -bool false
+  defaults write com.apple.dock orientation -string "left"
 else
   defaults write com.apple.dock tilesize -int 64
   defaults write com.apple.dock autohide -bool true
+  defaults write com.apple.dock orientation -string "bottom"
 fi
 defaults write com.apple.dock launchanim -bool false
 defaults write com.apple.dock show-process-indicators -bool false
