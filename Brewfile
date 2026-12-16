@@ -97,7 +97,7 @@ cask "gcloud-cli"
 cask "claude"
 cask "claude-code"
 cask "chatgpt"
-# Drives Claude Code and Codex from every Mac and the iPhone (see t3.sh).
+# Drives Claude Code and Codex from every Mac and the iPhone; its setup lives in the cflorion/ionCode repo.
 cask "t3-code"
 
 # --- Productivity ---
