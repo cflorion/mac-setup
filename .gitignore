@@ -20,6 +20,9 @@ dotfiles/bin/claude
 dotfiles/bin/ditherbuster
 dotfiles/bin/dbust
 
+# The T3 Code app writes its t3 launcher into ~/.local/bin on first launch.
+dotfiles/bin/t3
+
 # bun's installer links bunx into ~/.local/bin, pointing at ~/.bun/bin/bun.
 dotfiles/bin/bunx
 

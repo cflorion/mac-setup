@@ -97,6 +97,8 @@ cask "gcloud-cli"
 cask "claude"
 cask "claude-code"
 cask "chatgpt"
+# Drives Claude Code and Codex from every Mac and the iPhone (see t3.sh).
+cask "t3-code"
 
 # --- Productivity ---
 cask "raycast"
