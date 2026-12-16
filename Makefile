@@ -12,8 +12,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods trackers
-UPDATE_STEPS := retired brew node link agents skhd macos automations safari-webapps claude-mods trackers
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
+UPDATE_STEPS := retired brew node link agents skhd macos automations safari-webapps claude-mods trackers sim-crash-dismiss
 # Home-only: one Somneo is enough.
 DESKTOP_STEPS := somneo-sleep-sync
 
@@ -21,12 +21,16 @@ DESKTOP_STEPS := somneo-sleep-sync
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
 TRACKERS_MAC := glossy
 
+# CI jobs boot iOS simulators all day on Old only: SimCrashDismiss closes their
+# crash dialogs there and is removed elsewhere.
+SIM_CRASH_DISMISS_MAC := old
+
 ifeq ($(ROLE),desktop)
 INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
+.PHONY: all install update sync drift name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
@@ -254,6 +258,27 @@ trackers:
 	else \
 		/bin/rm -f $(HOME)/Library/LaunchAgents/com.user.trackers-daily.plist; \
 		echo "==> Trackers opener: mac-$(TRACKERS_MAC) only, not installed here"; \
+	fi
+
+# SimCrashDismiss (apps/sim-crash-dismiss): closes the "quit unexpectedly"
+# dialogs of iOS Simulator processes, keeps those of real Mac apps. mac-old only;
+# removed elsewhere. Needs Accessibility, asked again after each rebuild.
+sim-crash-dismiss:
+	@mkdir -p $(HOME)/Library/LaunchAgents
+	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist 2>/dev/null || true
+	@if [ "$$(./machine-name.sh get)" = "$(SIM_CRASH_DISMISS_MAC)" ]; then \
+		echo "==> Installing SimCrashDismiss (mac-$(SIM_CRASH_DISMISS_MAC))..."; \
+		bash ./apps/sim-crash-dismiss/build.sh; \
+		sed "s|__HOME__|$(HOME)|g" launchd/io.github.cflorion.sim-crash-dismiss.plist > $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist; \
+		launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist; \
+		sleep 3; \
+		if [ -e $(HOME)/.local/state/sim-crash-dismiss/untrusted ]; then \
+			./manual-step.sh "SimCrashDismiss needs Accessibility" "System Settings > Privacy & Security > Accessibility: turn on SimCrashDismiss"; \
+		fi; \
+	else \
+		/bin/rm -f $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist; \
+		/bin/rm -rf $(HOME)/Applications/SimCrashDismiss.app; \
+		echo "==> SimCrashDismiss: mac-$(SIM_CRASH_DISMISS_MAC) only, not installed here"; \
 	fi
 
 # Build the EyeBreak menu-bar app (20-20-20 eye breaks) into ~/Applications
