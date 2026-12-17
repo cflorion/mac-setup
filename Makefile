@@ -12,8 +12,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
-UPDATE_STEPS := retired brew node link agents skhd macos automations safari-webapps claude-mods trackers sim-crash-dismiss
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
+UPDATE_STEPS := retired brew node link agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss
 # Home-only: one Somneo is enough.
 DESKTOP_STEPS := somneo-sleep-sync
 
@@ -31,7 +31,7 @@ UPDATE_STEPS += somneo-sleep-sync
 endif
 
 .PHONY: all install update sync drift name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
-	runnerbar runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
+	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
 all: install
@@ -303,6 +303,16 @@ runnerbar:
 		"$(RUNNERBAR_DIR)/scripts/runnerbar.sh" register ioniontv ioniontv \
 			"$(HOME)/.chezion/vue-runners.json" "$(HOME)/.chezion/mac-runners/scripts/runnerbar-control.sh"; \
 	fi
+
+# Ditherbuster (cflorion/ditherbuster): the DASUNG Paperlike agent, on every
+# Mac. Control mode, because the Paperlike 253 shows no image unless a host
+# sends its USB keepalive every few seconds (seen on mac-glossy, 2026-12-17).
+DITHERBUSTER_DIR := $(HOME)/code/ditherbuster
+ditherbuster:
+	@echo "==> Installing Ditherbuster (Paperlike control)..."
+	@[ -d "$(DITHERBUSTER_DIR)/.git" ] || gh repo clone cflorion/ditherbuster "$(DITHERBUSTER_DIR)"
+	@git -C "$(DITHERBUSTER_DIR)" pull --ff-only -q || true
+	@$(MAKE) -C "$(DITHERBUSTER_DIR)" install-control
 
 # runner-pool: just-in-time GitHub Actions runners for the organisations and
 # repositories listed in the local ~/.config/mac-setup/runners.conf. On by
