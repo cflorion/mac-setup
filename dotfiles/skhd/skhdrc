@@ -18,6 +18,10 @@ cmd + ctrl + alt + shift - y : app-fullscreen com.sertacozercan.Kaset
 cmd + ctrl + alt + shift - n : app-fullscreen com.apple.Notes
 cmd + ctrl + alt + shift - f : app-fullscreen com.apple.finder
 
+# Built-in screen off/on while an external screen is plugged in
+# (dotfiles/bin/builtin-display; back on by itself when the external goes).
+cmd + ctrl + alt + shift - e : builtin-display toggle
+
 # Raycast commands, opened by deeplink so no hotkey lives in Raycast's settings.
 # Symbol keys are key codes (physical keys), named here as on the French AZERTY
 # layout: 0x2C "=", 0x2F ":", 0x2E ",", 0x2B ";".

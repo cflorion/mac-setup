@@ -12,8 +12,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
-UPDATE_STEPS := retired brew node link agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss builtin-display
+UPDATE_STEPS := retired brew node link agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss builtin-display
 # Home-only: one Somneo is enough.
 DESKTOP_STEPS := somneo-sleep-sync
 
@@ -30,7 +30,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
+.PHONY: all install update sync drift name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss builtin-display backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
@@ -259,6 +259,17 @@ trackers:
 		/bin/rm -f $(HOME)/Library/LaunchAgents/com.user.trackers-daily.plist; \
 		echo "==> Trackers opener: mac-$(TRACKERS_MAC) only, not installed here"; \
 	fi
+
+# Built-in screen off/on (display/builtin-display.swift), Hyper+E in skhdrc.
+# The LaunchAgent is the safety net: it turns the built-in screen back on when
+# no external screen is left. Every Mac.
+builtin-display:
+	@mkdir -p $(HOME)/Library/LaunchAgents
+	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.builtin-display.plist 2>/dev/null || true
+	@echo "==> Built-in screen switch (Hyper+E)..."
+	@$(HOME)/.local/bin/builtin-display status >/dev/null
+	@sed "s|__HOME__|$(HOME)|g" launchd/io.github.cflorion.builtin-display.plist > $(HOME)/Library/LaunchAgents/io.github.cflorion.builtin-display.plist
+	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.builtin-display.plist
 
 # SimCrashDismiss (apps/sim-crash-dismiss): closes the "quit unexpectedly"
 # dialogs of iOS Simulator processes, keeps those of real Mac apps. mac-old only;
