@@ -1,8 +1,12 @@
 echo "==> Configuring pointer"
 # Shake to locate pointer: OFF
 defaults write NSGlobalDomain CGDisableCursorLocationMagnification -bool true
-# Pointer size: ~1.5 (range 1.0 normal to 4.0 large)
-sudo defaults write com.apple.universalaccess mouseDriverCursorSize -float 1.5
+# Pointer size: ~1.5 (range 1.0 normal to 4.0 large) on a fresh Mac only; a
+# size set by hand in System Settings is kept. User domain, no sudo: sudo wrote
+# root's preferences (no effect) and failed `make sync` without a terminal.
+if ! defaults read com.apple.universalaccess mouseDriverCursorSize &>/dev/null; then
+  defaults write com.apple.universalaccess mouseDriverCursorSize -float 1.5 2>/dev/null || true
+fi
 
 echo "==> Accessibility: increase contrast, reduce transparency"
 # com.apple.universalaccess is protected: the write only works when the terminal
