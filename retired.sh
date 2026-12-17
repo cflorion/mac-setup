@@ -81,4 +81,23 @@ SWIFT
   echo "  Finicky removed."
 }
 
+# --- builtin-display (shelved 2026-12-17) ------------------------------------
+# Hyper+E switch for the built-in screen: Glossy had a kernel panic in the
+# display driver (EXDisplayPipe) about 10 minutes after a use. Code kept in
+# display/, no longer installed. The screen is turned back on before removal.
+retire_builtin_display() {
+  local plist="$HOME/Library/LaunchAgents/io.github.cflorion.builtin-display.plist"
+  local bin="$HOME/.local/share/mac-setup/builtin-display"
+  local state="$HOME/.local/state/builtin-display"
+  [[ -e "$plist" || -e "$bin" || -e "$state" ]] || return 0
+
+  echo "==> Removing builtin-display..."
+  if [[ -x "$bin" ]]; then "$bin" on >/dev/null 2>&1 || true; fi
+  launchctl bootout "gui/$(id -u)" "$plist" 2>/dev/null || true
+  rm -f "$plist" "$bin" "$HOME/Library/Logs/builtin-display.log"
+  rm -rf "$state"
+  echo "  builtin-display removed."
+}
+
 retire_finicky
+retire_builtin_display

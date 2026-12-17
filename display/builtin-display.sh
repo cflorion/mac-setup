@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # Turns the built-in screen off/on while an external screen is plugged in
 # (display/builtin-display.swift): builtin-display off | on | toggle | status.
-# Hyper+E toggles it (skhdrc). The Swift source is compiled once into a cached
+# Shelved 2026-12-17 (kernel panic on Glossy, see retired.sh): not installed. The Swift source is compiled once into a cached
 # binary, rebuilt when the source changes.
 set -euo pipefail
 
-repo="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd -P)"
-src="$repo/display/builtin-display.swift"
+src="$(cd "$(dirname "$(readlink -f "$0")")" && pwd -P)/builtin-display.swift"
 bin="$HOME/.local/share/mac-setup/builtin-display"
 
 if [[ ! -x "$bin" || "$src" -nt "$bin" ]]; then
