@@ -59,7 +59,22 @@ candidates() {
          -not -name '*.pub' -not -name '*.py' -not -name '*.pyc' \
          -not -path '*/node_modules/*' -not -path '*/site-packages/*' -not -path '*/virtenv/*' \
          -not -path '*/__pycache__/*' 2>/dev/null | sed "s#^$HOME/##"
-  } | grep -v -E '(^|/)(known_hosts(\.old)?|\.DS_Store)$|\.pub$|^\.config/mac-setup/age-key\.txt$' | sort -u
+  } | grep -v -E '(^|/)(known_hosts(\.old)?|\.DS_Store)$|\.pub$|^\.config/mac-setup/age-key\.txt$' |
+    not_ignored | sort -u
+}
+
+# ignore.txt in the vault: path prefixes never kept (logs, keys of retired servers).
+not_ignored() {
+  local f="$vault/ignore.txt" rel prefix skip
+  [[ -s "$f" ]] || { cat; return; }
+  while read -r rel; do
+    skip=0
+    while read -r prefix; do
+      [[ -z "$prefix" || "$prefix" == \#* ]] && continue
+      [[ "$rel" == "$prefix"* ]] && { skip=1; break; }
+    done <"$f"
+    (( skip )) || printf '%s\n' "$rel"
+  done
 }
 
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
