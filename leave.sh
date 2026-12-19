@@ -85,6 +85,9 @@ for entry in "$HOME"/code/* "$HOME"/code/.[!.]*; do
   [[ -e "$entry" ]] || continue
   name="$(basename "$entry")"
   [[ "$name" == .DS_Store ]] && continue
+  if [[ -f "$entry" ]] && grep -qF "	code/$name" "$HOME/code/mac-secrets/index.tsv" 2>/dev/null; then
+    ok "$name (dans le coffre)"; continue
+  fi
   if [[ ! -e "$entry/.git" ]] || ! url="$(git -C "$entry" remote get-url origin 2>/dev/null)"; then
     red "$name n'est pas un dépôt GitHub ($(human "$entry"))"
     continue
