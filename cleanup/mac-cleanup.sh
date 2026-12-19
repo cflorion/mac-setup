@@ -77,6 +77,12 @@ sweep_children() {
   for child in "$dir"/* "$dir"/.[!.]*; do
     [[ -e "$child" ]] || continue
     [[ "$(basename "$child")" == CACHEDIR.TAG ]] && continue
+    # State that cannot be rebuilt, kept next to build outputs by some repos
+    # (boox-linux's tablet SSH key and os-switch enrolment, lost once on
+    # 2026-12): never swept. A repo can protect any other folder with a
+    # .keep-from-cleanup file inside it.
+    case "$(basename "$child")" in keys|persistent|os-switch) continue ;; esac
+    [[ -e "$child/.keep-from-cleanup" ]] && continue
     stale "$child" "$max_days" && remove_path "$child"
   done
   return 0
