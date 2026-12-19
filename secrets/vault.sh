@@ -168,6 +168,7 @@ cmd_status() {
   local rel missing=0
   while read -r rel; do
     [[ -f "$HOME/$rel" ]] || continue
+    wanted_here "$rel" || continue
     [[ "$(indexed "$rel")" == "$(sha "$HOME/$rel")" ]] && continue
     echo "~/$rel"
     missing=$((missing + 1))
