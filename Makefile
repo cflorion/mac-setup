@@ -30,7 +30,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
+.PHONY: all install update sync drift leave name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
@@ -58,6 +58,11 @@ sync:
 # Read-only report: apps installed here but not in the repo, and the reverse
 drift:
 	@./drift.sh
+
+# Before erasing this Mac: saves unpushed work of private repos on GitHub,
+# then says "Tu peux effacer ce Mac" or lists what exists only here.
+leave:
+	@./leave.sh
 
 # Name this Mac (old | glossy | mat): writes the name and its role, and renames
 # the Mac mac-NAME (asks for the sudo password)

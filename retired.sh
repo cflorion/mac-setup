@@ -99,5 +99,23 @@ retire_builtin_display() {
   echo "  builtin-display removed."
 }
 
+# SketchyBar (menu-bar replacement) was dropped in the 2026-12-06 app triage,
+# but brew bundle never uninstalls: its formula and the theme-reload agent
+# stayed on mac-old.
+retire_sketchybar() {
+  local plist="$HOME/Library/LaunchAgents/com.user.sketchybar-theme.plist"
+  local installed=0
+  if command -v brew >/dev/null 2>&1 && brew list --formula sketchybar >/dev/null 2>&1; then installed=1; fi
+  [[ -e "$plist" || -e "$HOME/.config/sketchybar" || $installed == 1 ]] || return 0
+
+  echo "==> Removing SketchyBar..."
+  launchctl bootout "gui/$(id -u)" "$plist" 2>/dev/null || true
+  rm -f "$plist"
+  (( installed )) && { brew services stop sketchybar >/dev/null 2>&1 || true; brew uninstall --formula sketchybar >/dev/null 2>&1 || true; }
+  rm -rf "$HOME/.config/sketchybar"
+  echo "  SketchyBar removed."
+}
+
 retire_finicky
 retire_builtin_display
+retire_sketchybar

@@ -18,7 +18,10 @@
 set -euo pipefail
 
 EXTRA_LIST="$HOME/.config/mac-setup/secrets-extra.txt"
+LIST=0
+if [[ "${1:-}" == --list ]]; then LIST=1; shift; fi  # print what would be packed (used by leave.sh)
 OUT="${1:-$HOME/Desktop/mac-secrets-$(date +%Y-%m-%d).dmg}"
+MANIFEST="$HOME/.local/state/mac-setup/secrets-manifest.txt"
 
 DEFAULT_PATHS=(
   .ssh
@@ -39,7 +42,7 @@ trap '/bin/rm -rf "$work"' EXIT
 stage="$work/mac-secrets"
 mkdir -p "$stage/home"
 
-if [[ -e "$OUT" ]]; then
+if (( ! LIST )) && [[ -e "$OUT" ]]; then
   echo "==> $OUT already exists; move it away or pass another path." >&2
   exit 1
 fi
@@ -48,6 +51,10 @@ copy_rel() {
   local rel="${1#"$HOME"/}"
   rel="${rel#./}"
   [[ -e "$HOME/$rel" ]] || return 0
+  if (( LIST )); then
+    ( cd "$HOME" && find "./$rel" -type f -not -name 'S.*' -not -name '*.lock' -not -path '*/agent/*' | sed 's#^\./##' )
+    return 0
+  fi
   # Relative to $HOME so the image keeps paths like .ssh/id_ed25519.
   ( cd "$HOME" && rsync -aR \
     --exclude 'agent/' --exclude 'S.*' --exclude '*.lock' --exclude '.#lk*' --exclude 'known_hosts.old' \
@@ -55,7 +62,7 @@ copy_rel() {
   echo "  + ~/$rel"
 }
 
-echo "==> Collecting secrets into an encrypted image"
+(( LIST )) || echo "==> Collecting secrets into an encrypted image"
 
 for rel in "${DEFAULT_PATHS[@]}"; do
   copy_rel "$rel"
@@ -70,7 +77,7 @@ if [[ -f "$EXTRA_LIST" ]]; then
   done < "$EXTRA_LIST"
 fi
 
-echo "==> Scanning ~/code for untracked secret files..."
+(( LIST )) || echo "==> Scanning ~/code for untracked secret files..."
 if [[ -d "$HOME/code" ]]; then
   for repo in "$HOME"/code/*/; do
     repo="${repo%/}"
@@ -92,6 +99,8 @@ if [[ -d "$HOME/code" ]]; then
   done
 fi
 
+(( LIST )) && exit 0
+
 echo ""
 read -r -p "Also export the code-signing identities (certificates + private keys) of the login keychain? [y/N] " answer
 if [[ "$answer" =~ ^[YyOo] ]]; then
@@ -112,6 +121,12 @@ echo ""
 echo "==> Creating $OUT ($count files). Choose a strong password at the prompt."
 hdiutil create -quiet -volname mac-secrets -srcfolder "$stage" -encryption AES-256 \
   -format UDZO "$OUT"
+
+# What was packed, with checksums: leave.sh compares it with the files on disk.
+mkdir -p "$(dirname "$MANIFEST")"
+{ echo "# $OUT, $(date '+%F %T')"
+  [[ -f "$stage/keychain/identities.p12" ]] && echo "# keychain-identities $(security find-identity -v -p codesigning | grep -c '"')"
+  ( cd "$stage/home" && find . -type f -exec shasum -a 256 {} + | sed 's#  \./#  #' ); } > "$MANIFEST"
 
 echo ""
 echo "==> Done: $OUT"
