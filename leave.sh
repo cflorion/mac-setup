@@ -253,11 +253,14 @@ fi
 
 echo ""
 echo "── Tâches de fond"
+known_jobs="$(sed -n 's/^  "[a-z]*|[^|]*|\([^|]*\)|.*/\1/p' "$repo/projects.sh" | tr '\n' ' ') io.github.cflorion.runnerbar"
 for plist in "$HOME"/Library/LaunchAgents/*.plist; do
   [[ -e "$plist" ]] || continue
   args="$(plutil -convert json -o - "$plist" 2>/dev/null | /usr/bin/python3 -c 'import json,sys; d=json.load(sys.stdin); print("\n".join(d.get("ProgramArguments") or [d.get("Program","")]))' 2>/dev/null || true)"
   label="$(basename "$plist" .plist)"
   case "$label" in com.google.*|com.t3tools.*|actions.runner.*|homebrew.*) continue ;; esac
+  # Reinstalled by make projects (JOBS) or make runnerbar: the copy is expected.
+  [[ " $known_jobs " == *" $label "* ]] && continue
   while read -r a; do
     case "$a" in
       *.sh|*.py|*.js|*.rb|*/bin/*|*/MacOS/*) ;;
@@ -270,12 +273,12 @@ for plist in "$HOME"/Library/LaunchAgents/*.plist; do
   done <<<"$args"
 done
 for n in "${notes[@]+"${notes[@]}"}"; do echo "  ? $n"; done
-tasks="$(find "$HOME/.claude/scheduled-tasks" -name SKILL.md 2>/dev/null | wc -l | tr -d ' ')"
-(( tasks > 0 )) && red "$tasks tâche(s) planifiée(s) de Claude Code, seulement sur ce Mac (~/.claude/scheduled-tasks)"
+tasks="$( (find "$HOME/.claude/scheduled-tasks" -name SKILL.md 2>/dev/null || true) | wc -l | tr -d ' ')"
+(( tasks == 0 )) || red "$tasks tâche(s) planifiée(s) de Claude Code, seulement sur ce Mac (~/.claude/scheduled-tasks)"
 
 echo ""
 if (( problems == 0 )); then
-  echo "==> Tu peux effacer ce Mac : tout est sur GitHub, dans iCloud ou dans la sauvegarde chiffrée."
+  echo "==> Tu peux effacer ce Mac : tout est sur GitHub, dans iCloud ou dans le coffre."
 else
   echo "==> Pas encore : $problems point(s) ci-dessus n'existent que sur ce Mac."
   exit 1

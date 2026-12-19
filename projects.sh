@@ -39,6 +39,8 @@ JOBS=(
   "desktop|popina-payment-terminal|com.popina.fault-drill|tools/fault-drill.sh night-on"
   "desktop|boox-linux|io.github.cflorion.boox-clip|/usr/bin/python3 tools/mac-clipboard/boox-clip.py install"
   "desktop|boox-linux|studio.kissapps.os-switch.palma|/usr/bin/python3 scripts/install-os-switch-mac.py"
+  # ioniontv's GitHub Actions service knows a single Mac: the desktop only.
+  "desktop|ioniontv|com.chezion.mac-runners|scripts/mac-runners.sh install"
 )
 
 if gh auth status >/dev/null 2>&1; then
