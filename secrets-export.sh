@@ -17,7 +17,8 @@
 #
 set -euo pipefail
 
-EXTRA_LIST="$HOME/.config/mac-setup/secrets-extra.txt"
+EXTRA_LIST="${SECRETS_EXTRA_LIST:-$HOME/code/mac-secrets/paths.txt}"
+[[ -f "$EXTRA_LIST" ]] || EXTRA_LIST="$HOME/.config/mac-setup/secrets-extra.txt"
 LIST=0
 if [[ "${1:-}" == --list ]]; then LIST=1; shift; fi  # print what would be packed (used by leave.sh)
 OUT="${1:-$HOME/Desktop/mac-secrets-$(date +%Y-%m-%d).dmg}"

@@ -165,49 +165,43 @@ for d in "$HOME"/.claude/projects/*/memory; do
 done
 
 echo ""
-echo "── Secrets"
-manifest="$HOME/.local/state/mac-setup/secrets-manifest.txt"
-candidates="$(mktemp)"
-{
-  bash "$repo/secrets-export.sh" --list 2>/dev/null || true
-  # Key-like files anywhere in the usual config folders.
-  find "$HOME/.config" "$HOME/.ssh" "$HOME/.private_keys" "$HOME/.appstoreconnect" \
-       "$HOME/SamsungCertificate" "$HOME/Downloads" "$HOME/Library/Application Support/KissMail Builds" \
-       -type f \( -name '*.p8' -o -name '*.p12' -o -name '*.pfx' -o -name '*.jks' -o -name '*.keystore' \
-       -o -name '*.key' -o -name '*.pem' -o -name '*.pri' -o -name '*token*' -o -name '*.env' \
-       -o -name 'id_*' -o -name '*credentials*' -o -name '*api-key*' \) \
-       -not -name '*.pub' -not -name '*.py' -not -name '*.pyc' -not -name 'known_hosts*' \
-       -not -path '*/node_modules/*' -not -path '*/site-packages/*' -not -path '*/virtenv/*' \
-       -not -path '*/__pycache__/*' 2>/dev/null
-} | sed "s#^$HOME/##" | sort -u >"$candidates"
-total=0
-missing=0
-while read -r rel; do
-  [[ -n "$rel" && -f "$HOME/$rel" ]] || continue
-  case "$rel" in *.pub|*/known_hosts*) continue ;; esac
-  total=$((total + 1))
-  sum="$(shasum -a 256 "$HOME/$rel" | cut -d' ' -f1)"
-  if ! grep -qxF "$sum  $rel" "$manifest" 2>/dev/null; then
-    missing=$((missing + 1))
-    (( missing <= 15 )) && info "pas sauvegardé : ~/$rel"
+echo "── Secrets (coffre chiffré cflorion/mac-secrets)"
+vault_sh="$repo/secrets/vault.sh"
+if bash "$vault_sh" push >/dev/null 2>&1; then
+  missing="$(bash "$vault_sh" status 2>/dev/null || true)"
+  if [[ -n "$missing" ]]; then
+    red "$(grep -c . <<<"$missing") secret(s) pas dans le coffre :"
+    head -15 <<<"$missing" | sed 's/^/    /'
+  else
+    ok "$(grep -c . "$HOME/code/mac-secrets/index.tsv") secrets, tous dans le coffre"
   fi
-done <"$candidates"
-/bin/rm -f "$candidates"
-(( missing > 15 )) && info "… et $((missing - 15)) autres"
-if (( missing )); then
-  red "$missing secret(s) sur $total seulement sur ce Mac : lance make secrets-export (ajoute d'abord les chemins manquants à ~/.config/mac-setup/secrets-extra.txt)"
 else
-  ok "$total secrets, tous dans la dernière sauvegarde chiffrée"
+  red "coffre injoignable (GitHub ? make secrets) : les secrets n'ont pas été vérifiés"
 fi
 ids="$(security find-identity -v -p codesigning 2>/dev/null | grep -c '"' || true)"
 if (( ids > 0 )); then
-  if [[ -f "$manifest" ]] && grep -q '^# keychain-identities ' "$manifest"; then
-    ok "$ids identité(s) de signature Apple, dans la sauvegarde"
-  else
-    red "$ids identité(s) de signature Apple dans le trousseau, pas sauvegardées (make secrets-export, réponse oui aux identités)"
-  fi
+  have="$(grep -c . "$HOME/code/mac-secrets/keychain/identities.txt" 2>/dev/null || echo 0)"
+  (( have >= ids )) || bash "$vault_sh" identities >/dev/null 2>&1 || true
+  have="$(grep -c . "$HOME/code/mac-secrets/keychain/identities.txt" 2>/dev/null || echo 0)"
+  if (( have >= ids )); then ok "$ids identité(s) de signature Apple, dans le coffre"
+  else red "$ids identité(s) de signature Apple, pas dans le coffre (make secrets-identities)"; fi
 fi
-
+# The vault is only as safe as its key: it must exist outside this Mac.
+key="$HOME/.config/mac-setup/age-key.txt"
+if [[ -s "$key" ]]; then
+  key_sum="$(shasum -a 256 "$key" | cut -d' ' -f1)"
+  elsewhere=""
+  for m in mac-old mac-glossy mac-mat; do
+    [[ "$m" == "mac-$mac" ]] && continue
+    s="$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$m" 'shasum -a 256 ~/.config/mac-setup/age-key.txt 2>/dev/null' 2>/dev/null | cut -d' ' -f1)" || true
+    [[ "$s" == "$key_sum" ]] && elsewhere="$elsewhere $m"
+  done
+  [[ -f "$HOME/.config/mac-setup/age-key-in-passwords" ]] && elsewhere="$elsewhere Mots-de-passe"
+  if [[ -n "$elsewhere" ]]; then ok "clé du coffre aussi sur :$elsewhere"
+  else red "la clé du coffre n'existe que sur ce Mac : make secrets-key (la range dans Mots de passe)"; fi
+else
+  red "pas de clé du coffre sur ce Mac (~/.config/mac-setup/age-key.txt)"
+fi
 echo ""
 echo "── Fichiers hors des trois endroits"
 # Folders macOS or a tool recreates by itself (OrbStack's mount, fvm's Flutter SDKs).
@@ -215,6 +209,14 @@ skip_home=' Applications Desktop Documents Downloads Library Movies Music Pictur
 for item in "$HOME"/*; do
   name="$(basename "$item")"
   [[ "$skip_home" == *" $name "* ]] && continue
+  # Entirely in the secrets vault (SamsungCertificate…): nothing is lost.
+  if [[ -d "$item" && -s "$HOME/code/mac-secrets/index.tsv" ]]; then
+    all_in=1
+    while IFS= read -r f; do
+      grep -qF "	${f#"$HOME"/}" "$HOME/code/mac-secrets/index.tsv" || { all_in=0; break; }
+    done < <(find "$item" -type f -not -name .DS_Store)
+    (( all_in )) && { ok "~/$name est dans le coffre"; continue; }
+  fi
   red "~/$name ($(human "$item")) : ni dans iCloud ni sur GitHub"
 done
 for f in Desktop Documents; do

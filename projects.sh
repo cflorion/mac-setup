@@ -56,6 +56,10 @@ else
   manual "Projects not cloned (GitHub not signed in)" "Run: gh auth login, then: make projects"
 fi
 
+# Secrets that live inside a project folder (keys in boox-linux/artifacts…)
+# could only be restored once the project was cloned.
+bash "$repo/secrets/vault.sh" pull >/dev/null 2>&1 || true
+
 for job in "${JOBS[@]}"; do
   IFS='|' read -r want dir label cmd <<<"$job"
   [[ "$want" == "$role" ]] || continue

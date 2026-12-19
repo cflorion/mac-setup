@@ -36,6 +36,7 @@ brew "jadx"
 brew "pake"
 
 # --- Infra & cloud ---
+brew "age"  # encrypts the secrets vault (secrets/vault.sh)
 brew "ansible"
 brew "ansible-lint"
 brew "opentofu"

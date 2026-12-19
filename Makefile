@@ -12,8 +12,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link projects agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
-UPDATE_STEPS := retired brew node link projects agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
+UPDATE_STEPS := retired brew node link secrets projects agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss
 # Home-only: one Somneo is enough.
 DESKTOP_STEPS := somneo-sleep-sync
 
@@ -30,7 +30,7 @@ INSTALL_STEPS += $(DESKTOP_STEPS)
 UPDATE_STEPS += somneo-sleep-sync
 endif
 
-.PHONY: all install update sync drift leave projects name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
+.PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-key name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
@@ -58,6 +58,23 @@ sync:
 # Read-only report: apps installed here but not in the repo, and the reverse
 drift:
 	@./drift.sh
+
+# Secrets vault (secrets/vault.sh, private repo cflorion/mac-secrets, age):
+# secrets restores what this Mac's role needs, secrets-push sends this Mac's
+# secrets, secrets-identities adds the keychain's code-signing identities,
+# secrets-key puts the vault key in Apple Passwords (once, by hand).
+secrets:
+	@echo "==> Restoring secrets from the vault..."
+	@bash ./secrets/vault.sh pull
+
+secrets-push:
+	@bash ./secrets/vault.sh push
+
+secrets-identities:
+	@bash ./secrets/vault.sh identities
+
+secrets-key:
+	@bash ./secrets/vault-key.sh
 
 # Clone the active projects and install the background jobs each one owns,
 # by role (projects.sh). FORCE=1 reinstalls them.
