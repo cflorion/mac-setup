@@ -74,6 +74,21 @@ snapshot() { # dir -> commit id
     git -C "$dir" commit-tree "$tree" -p HEAD -m "leave: uncommitted work on mac-$mac"
 }
 
+# Work in a repo that is not Florion's own private one (public or team: no
+# hidden refs pushed there) goes to iCloud Drive as a git bundle instead.
+icloud="$HOME/Library/Mobile Documents/com~apple~CloudDocs"
+save_bundle() { # dir name label commit
+  local dir=$1 out="$icloud/mac-leave/mac-$mac/$2" file
+  [[ -d "$icloud" ]] || return 1
+  file="$out/$3-${4:0:10}.bundle"
+  [[ -s "$file" ]] && return 0
+  mkdir -p "$out"
+  git -C "$dir" update-ref refs/leave/tmp "$4"
+  git -C "$dir" bundle create -q "$file" refs/leave/tmp --not --remotes 2>/dev/null || {
+    git -C "$dir" update-ref -d refs/leave/tmp; return 1; }
+  git -C "$dir" update-ref -d refs/leave/tmp
+}
+
 echo "==> Avant d'effacer mac-$mac"
 
 # ── Agent memory first: its sync is a commit, so it must run before the checks.
@@ -141,13 +156,15 @@ for entry in "$HOME"/code/* "$HOME"/code/.[!.]*; do
         red "$name : $what ($label), mise à l'abri impossible"
         kept=1
       fi
+    elif save_bundle "$entry" "$name" "$label" "$commit"; then
+      info "$name : $what ($label) gardé dans iCloud Drive (mac-leave/mac-$mac/$name)"
     else
-      red "$name : $what ($label) : dépôt public ou d'équipe, à regarder à la main"
+      red "$name : $what ($label) : dépôt public ou d'équipe, copie dans iCloud impossible"
       kept=1
     fi
   done
   (( ${#left[@]} == 0 )) && ok "$name"
-  (( ${#left[@]} > 0 && kept == 0 )) && ok "$name (travail local mis à l'abri sur GitHub)"
+  (( ${#left[@]} > 0 && kept == 0 )) && ok "$name (travail local mis à l'abri)"
 done
 
 echo ""
