@@ -224,6 +224,12 @@ link:
 agents:
 	@echo "==> Gathering AI agents' files in ~/.agents..."
 	@bash ./agents/agents-home.sh
+	@echo "==> Wiring the shared agent memory (~/code/agent-memory)..."
+	@bash ./agents/agent-memory.sh
+	@mkdir -p $(HOME)/Library/LaunchAgents
+	@sed "s|__HOME__|$(HOME)|g" launchd/io.github.cflorion.agent-memory-sync.plist > $(HOME)/Library/LaunchAgents/io.github.cflorion.agent-memory-sync.plist
+	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.agent-memory-sync.plist 2>/dev/null || true
+	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.agent-memory-sync.plist
 
 # Install WezTerm login helpers
 # Reuses a responsive mux server, or cleans stale unix-domain sockets before

@@ -23,6 +23,26 @@ wires it into each tool). Change it there, never in a tool's own copy.
 - When the task is done, delete what you created in the scratch folder and no
   longer need.
 
+## Project memory: one place, every agent
+
+What an agent learns about a project lives in `~/code/agent-memory/<project>/`
+(private repo `cflorion/agent-memory`; `<project>` is the folder name in
+`~/code`, e.g. `flot`). `~/code/agent-memory/general/` holds what applies to
+every project. Claude Code, Codex and any other agent use the same files, so
+Florion can switch agents without losing anything.
+
+- At the start of a task, read `<project>/MEMORY.md` (Claude Code loads it by
+  itself) and open the notes it points to when they matter.
+- Save there, in the turn you learn it, what a later session would otherwise
+  have to ask Florion again: decisions, preferences, how things are set up,
+  traps. One file per subject with a short frontmatter (`name`, `description`,
+  `metadata.type`), plus one line in `MEMORY.md`:
+  `- [Title](file.md) — hook`. Update a note rather than adding a duplicate.
+- Never write a secret there; write where the secret is kept.
+- Do not use a tool's private memory (Codex memories, `~/.claude/projects`)
+  for this, and do not commit it into the project's own repository. Changes
+  are committed and pushed for you every 15 minutes.
+
 ## Florion's machines (Tailscale)
 
 All devices are on one tailnet; reach them as `<name>` or
