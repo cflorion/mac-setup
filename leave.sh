@@ -50,7 +50,8 @@ own_private() { # owner/name -> 0 when Florion's own private repository
 push_archive() { # dir ref commit; skipped when an archive ref already holds it
   local known
   known="$(git -C "$1" ls-remote origin 'refs/archive/*' 2>/dev/null || true)"
-  grep -q "^$3" <<<"$known" && return 0
+  already=0
+  grep -q "^$3" <<<"$known" && { already=1; return 0; }
   git -C "$1" push -q origin "$3:$2" 2>/dev/null
 }
 
@@ -58,8 +59,13 @@ push_archive() { # dir ref commit; skipped when an archive ref already holds it
 snapshot() { # dir -> commit id
   local dir=$1 idx tree
   idx="$(mktemp)"
-  cp "$(git -C "$dir" rev-parse --git-path index)" "$idx" 2>/dev/null || true
-  GIT_INDEX_FILE="$idx" git -C "$dir" add -A >/dev/null 2>&1
+  cp "$(git -C "$dir" rev-parse --path-format=absolute --git-path index)" "$idx" 2>/dev/null || true
+  # Secret-looking files stay out: once pushed, a deleted ref does not erase
+  # them. The Secrets section below checks they are in the encrypted backup.
+  GIT_INDEX_FILE="$idx" git -C "$dir" add -A -- . \
+    ':!*.p8' ':!*.p12' ':!*.pfx' ':!*.jks' ':!*.keystore' ':!*.key' ':!*.pem' ':!*.pri' \
+    ':!*.env' ':!.env*' ':!*.tfvars' ':!.dev.vars' ':!key.properties' ':!*token*' \
+    ':!*secret*' ':!*credentials*' ':!*.mobileprovision' ':!id_*' >/dev/null 2>&1
   tree="$(GIT_INDEX_FILE="$idx" git -C "$dir" write-tree)"
   /bin/rm -f "$idx"
   # Fixed dates: the same work gives the same commit, so it is archived once.
@@ -127,7 +133,7 @@ for entry in "$HOME"/code/* "$HOME"/code/.[!.]*; do
     ref="$archive_base/$label"
     if (( can_archive )); then
       if push_archive "$entry" "$ref" "$commit"; then
-        info "$name : $what mis à l'abri ($ref)"
+        (( already )) || info "$name : $what mis à l'abri ($ref)"
       else
         red "$name : $what ($label), mise à l'abri impossible"
         kept=1

@@ -12,8 +12,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link agents projects skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
-UPDATE_STEPS := retired brew node link agents projects skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link projects agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
+UPDATE_STEPS := retired brew node link projects agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss
 # Home-only: one Somneo is enough.
 DESKTOP_STEPS := somneo-sleep-sync
 

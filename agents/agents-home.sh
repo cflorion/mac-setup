@@ -80,6 +80,14 @@ gather codex yes
 gather gemini no
 
 import_rules "$agents_home/claude/CLAUDE.md"
+# What applies to every project (agents/agent-memory.sh): Claude's built-in
+# memory loads only the project's index, so import the general one too.
+general_memory="$HOME/code/agent-memory/general/MEMORY.md"
+claude_md="$agents_home/claude/CLAUDE.md"
+if [[ -f "$general_memory" && -f "$claude_md" && ! -L "$claude_md" ]] && ! grep -qxF "@$general_memory" "$claude_md"; then
+  printf '@%s\n' "$general_memory" >>"$claude_md"
+  echo "  ~/.claude/CLAUDE.md imports the general agent memory"
+fi
 import_rules "$agents_home/gemini/GEMINI.md"
 
 codex_rules="$agents_home/codex/AGENTS.md"

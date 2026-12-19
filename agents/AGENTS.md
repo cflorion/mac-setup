@@ -31,8 +31,9 @@ What an agent learns about a project lives in `~/code/agent-memory/<project>/`
 every project. Claude Code, Codex and any other agent use the same files, so
 Florion can switch agents without losing anything.
 
-- At the start of a task, read `<project>/MEMORY.md` (Claude Code loads it by
-  itself) and open the notes it points to when they matter.
+- At the start of a task, read `<project>/MEMORY.md` and `general/MEMORY.md`
+  (Claude Code loads both by itself) and open the notes they point to when
+  they matter.
 - Save there, in the turn you learn it, what a later session would otherwise
   have to ask Florion again: decisions, preferences, how things are set up,
   traps. One file per subject with a short frontmatter (`name`, `description`,
