@@ -105,13 +105,16 @@ cmd_push() {
   tmp="$(mktemp)"
   while read -r rel; do
     [[ -f "$HOME/$rel" ]] || continue
+    # A Mac only sends what its role gets: the laptop's runners.conf must not
+    # replace the desktop's.
+    wanted_here "$rel" || continue
     s="$(sha "$HOME/$rel")"
     [[ "$(indexed "$rel")" == "$s" ]] && continue
     mkdir -p "$vault/vault/$(dirname "$rel")"
     age -R "$recipient" -o "$vault/vault/$rel.age" "$HOME/$rel"
     awk -F'\t' -v p="$rel" '$2 != p' "$vault/index.tsv" >"$tmp"
     printf '%s\t%s\n' "$s" "$rel" >>"$tmp"
-    sort -t$'\t' -k2 "$tmp" -o "$vault/index.tsv"
+    LC_ALL=C sort -t$'\t' -k2 "$tmp" -o "$vault/index.tsv"
     n=$((n + 1))
   done < <(candidates)
   /bin/rm -f "$tmp"
