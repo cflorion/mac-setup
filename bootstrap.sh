@@ -78,6 +78,10 @@ make install || true
   "Vault key: in Passwords, copy the note of \"mac-secrets age key\", then run: pbpaste > ~/.config/mac-setup/age-key.txt && chmod 600 ~/.config/mac-setup/age-key.txt" \
   "Then fetch projects, agent memory and secrets: cd ~/code/mac-setup && make sync" \
   "Log out and back in: some settings only apply then"
+# The home Macs reach each other over ssh; the key comes from the vault.
+if [[ "$name" != mat ]]; then
+  ./manual-step.sh "So the other home Mac can reach this one: System Settings > General > Sharing > Remote Login, then: ssh-keygen -y -f ~/.ssh/id_ed25519 >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+fi
 echo ""
 echo "==> Done."
 ./manual-step.sh --show
