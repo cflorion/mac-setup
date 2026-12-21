@@ -39,6 +39,7 @@ JOBS=(
   "tpe|popina-payment-terminal|com.popina.fault-drill|tools/fault-drill.sh night-on|tools/fault-drill.sh night-off"
   "boox|boox-linux|io.github.cflorion.boox-clip|/usr/bin/python3 tools/mac-clipboard/boox-clip.py install|/usr/bin/python3 tools/mac-clipboard/boox-clip.py uninstall"
   "boox|boox-linux|studio.kissapps.os-switch.palma|/usr/bin/python3 scripts/install-os-switch-mac.py|-"
+  "boox|boox-linux|studio.kissapps.os-switch.tab|/usr/bin/python3 scripts/install-os-switch-mac.py|-"
   "ioniontv-runners|ioniontv|com.chezion.mac-runners|scripts/mac-runners.sh install|scripts/mac-runners.sh uninstall"
 )
 
