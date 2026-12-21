@@ -19,6 +19,6 @@ tpe               gloss
 boox              gloss
 # ioniontv's GitHub Actions service knows a single Mac: two would delete each
 # other's runners.
-ioniontv-runners  old
+ioniontv-runners  gloss
 # One Somneo lamp.
 somneo            old
