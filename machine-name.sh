@@ -3,7 +3,7 @@
 # machine-name.sh - The name of this Mac, after its screen.
 #
 #   old      the M1 Max at home (the home Mac: role desktop)
-#   glossy   the MacBook Pro with a classic glossy screen (role laptop)
+#   gloss    the MacBook Pro with a classic glossy screen (role laptop)
 #   mat      the Mac with a nano-texture screen, arriving January 2027 (role laptop)
 #
 #   ./machine-name.sh set NAME   write ~/.config/mac-setup/name, the role that
@@ -24,7 +24,7 @@ name_file="$config_dir/name"
 role_file="$config_dir/role"
 
 valid() {
-  case "$1" in old | glossy | mat) return 0 ;; *) return 1 ;; esac
+  case "$1" in old | gloss | mat) return 0 ;; *) return 1 ;; esac
 }
 
 get() {
@@ -37,7 +37,7 @@ apply() {
   local name host current
   name=$(get)
   if [[ -z "$name" ]]; then
-    "$here/manual-step.sh" "Name this Mac: make name NAME=old|glossy|mat"
+    "$here/manual-step.sh" "Name this Mac: make name NAME=old|gloss|mat"
     return 0
   fi
   host="mac-$name"
@@ -71,7 +71,7 @@ tailscale_name() {
 set_name() {
   local name=${1:-}
   valid "$name" || {
-    echo "NAME must be old, glossy or mat" >&2
+    echo "NAME must be old, gloss or mat" >&2
     exit 1
   }
   mkdir -p "$config_dir"

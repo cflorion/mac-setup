@@ -1,6 +1,6 @@
-# Jobs that exactly one Mac holds at a time: "JOB MAC" (old, glossy or mat).
+# Jobs that exactly one Mac holds at a time: "JOB MAC" (old, gloss or mat).
 # Everything else is the same on every Mac. See them: make posts. Move one,
-# from the Mac that holds it: make move JOB=tpe TO=glossy (posts.sh).
+# from the Mac that holds it: make move JOB=tpe TO=gloss (posts.sh).
 #
 # builds: the Mac that takes GitHub builds first; the other home Mac only takes
 # them when that one is busy or off (runners/runner-pool.sh).

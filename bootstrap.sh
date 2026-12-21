@@ -4,7 +4,7 @@
 # Can be run standalone via:
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/cflorion/mac-setup/main/bootstrap.sh)"
 #
-# Set MAC_NAME=old|glossy|mat to skip the name question (old is the home Mac,
+# Set MAC_NAME=old|gloss|mat to skip the name question (old is the home Mac,
 # role desktop; the others are laptops). MAC_ROLE=desktop|laptop overrides the role.
 # For ongoing updates, use: make sync
 #
@@ -24,8 +24,10 @@ sudo -v
 
 echo "==> This Mac's name"
 name="${MAC_NAME:-$(cat "$NAME_FILE" 2>/dev/null || true)}"
-while [[ "$name" != old && "$name" != glossy && "$name" != mat ]]; do
-  read -r -p "   old (M1 Max at home), glossy (glossy screen) or mat (nano-texture screen)? " name
+# Its name until 2026-12-21.
+if [[ "$name" == glossy ]]; then name=gloss; fi
+while [[ "$name" != old && "$name" != gloss && "$name" != mat ]]; do
+  read -r -p "   old (M1 Max at home), gloss (glossy screen) or mat (nano-texture screen)? " name
 done
 role="${MAC_ROLE:-}"
 if [[ "$role" != desktop && "$role" != laptop ]]; then

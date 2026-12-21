@@ -47,13 +47,13 @@ Florion can switch agents without losing anything.
 ## Florion's machines (Tailscale)
 
 All devices are on one tailnet; reach them as `<name>` or
-`<name>.tail4ab57a.ts.net` (e.g. `ssh mac-glossy`). Check with
+`<name>.tail4ab57a.ts.net` (e.g. `ssh mac-gloss`). Check with
 `tailscale status`. Snapshot of 14 December 2026:
 
 | Tailscale name | What it is |
 |---|---|
 | `mac-old` | MacBook Pro M1 Max, 64 GB (also its ComputerName/hostname) |
-| `mac-glossy` | the other Mac (macOS) |
+| `mac-gloss` | MacBook Pro M5 Pro, 64 GB, glossy screen (`mac-glossy` until its reinstall on 21 December 2026) |
 | `chezion-ovh` | Linux server at OVH |
 | `chezion-agent-vault` | Linux server, tagged device |
 | `ionphone` | Florion's iPhone |

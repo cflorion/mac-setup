@@ -1,7 +1,7 @@
 DOTFILES_DIR := $(shell pwd)/dotfiles
 CONFIG_DIR := $(HOME)/.config
 
-# This Mac's name (old, glossy, mat: see machine-name.sh), set by bootstrap.sh
+# This Mac's name (old, gloss, mat: see machine-name.sh), set by bootstrap.sh
 # or `make name`, which also writes the role that goes with it.
 # This Mac's role, read from a local file written by `make name` or `make role`:
 #   desktop  a home Mac: takes builds, gets the signing keys
@@ -18,7 +18,7 @@ UPDATE_STEPS := retired brew node link secrets projects agents skhd macos dither
 
 # The tracker visits run on Glossy only, by name, not role (Florion's choice,
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
-TRACKERS_MAC := glossy
+TRACKERS_MAC := gloss
 
 # CI jobs boot iOS simulators all day on Old only: SimCrashDismiss closes their
 # crash dialogs there and is removed elsewhere.
@@ -81,7 +81,7 @@ projects:
 leave:
 	@./leave.sh
 
-# Name this Mac (old | glossy | mat): writes the name and its role, and renames
+# Name this Mac (old | gloss | mat): writes the name and its role, and renames
 # the Mac mac-NAME (asks for the sudo password)
 name:
 	@./machine-name.sh set "$(NAME)"
@@ -103,7 +103,7 @@ role:
 	@echo "==> This Mac is now a $(ROLE) Mac ($(ROLE_FILE))"
 
 # Jobs that exactly one Mac holds (posts.txt). Move one, from the Mac that
-# holds it: make move JOB=tpe TO=glossy
+# holds it: make move JOB=tpe TO=gloss
 posts:
 	@./posts.sh list
 
@@ -342,7 +342,7 @@ runnerbar:
 
 # Ditherbuster (cflorion/ditherbuster): the DASUNG Paperlike agent, on every
 # Mac. Control mode, because the Paperlike 253 shows no image unless a host
-# sends its USB keepalive every few seconds (seen on mac-glossy, 2026-12-17).
+# sends its USB keepalive every few seconds (seen on mac-gloss, 2026-12-17).
 DITHERBUSTER_DIR := $(HOME)/code/ditherbuster
 ditherbuster:
 	@echo "==> Installing Ditherbuster (Paperlike control)..."

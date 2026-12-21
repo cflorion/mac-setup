@@ -1,4 +1,4 @@
-# This Mac's name (old, glossy, mat), written by `make name`.
+# This Mac's name (old, gloss, mat), written by `make name`.
 MAC_NAME = (File.read(File.expand_path("~/.config/mac-setup/name")).strip rescue "")
 
 # Homebrew 6 refuses items of third-party taps until trusted: trust only the item used.
