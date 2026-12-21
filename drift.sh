@@ -23,7 +23,10 @@ echo "── In the Brewfile, not installed here"
 formulae="$(brew list --formula -1)"
 casks="$(brew list --cask -1)"
 missing=0
+# Tailscale is the command line on the home Macs, the app on the others (Brewfile).
+case "$(./machine-name.sh get)" in old | retro | gloss) other=tailscale-app ;; *) other=tailscale ;; esac
 while read -r kind name; do
+  [[ "$name" == "$other" ]] && continue
   short="${name##*/}"
   if [[ "$kind" == brew ]]; then list="$formulae"; else list="$casks"; fi
   grep -qxF "$short" <<<"$list" && continue
@@ -112,8 +115,8 @@ for path in "$HOME/code"/* "$HOME/code"/.[!.]*; do
   stray=$((stray + 1))
 done
 (( stray )) || echo "  (none)"
-if [[ -x /usr/local/bin/tailscaled ]] && command -v tailscaled >/dev/null &&
-  [[ "$(/usr/local/bin/tailscaled --version | head -1)" != "$(tailscaled --version | head -1)" ]]; then
+if [[ -x /usr/local/bin/tailscaled && -x /opt/homebrew/bin/tailscaled ]] &&
+  [[ "$(/usr/local/bin/tailscaled --version | head -1)" != "$(/opt/homebrew/bin/tailscaled --version | head -1)" ]]; then
   echo "  Tailscale's service is older than the installed version: make always-on"
 fi
 for d in .claude .codex; do
