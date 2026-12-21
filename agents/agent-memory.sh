@@ -99,7 +99,7 @@ done
 (( linked )) && echo "  Linked $linked old Claude memory folder(s) to the shared memory"
 
 # Codex: one memory only, the shared one (agents/AGENTS.md says where).
-codex_config="$HOME/.agents/codex/config.toml"
+codex_config="$HOME/.codex/config.toml"
 if [[ -f "$codex_config" ]]; then
   if grep -Eq '^(memories|generate_memories|use_memories) = true' "$codex_config"; then
     sed -i '' -E 's/^(memories|generate_memories|use_memories) = true/\1 = false/' "$codex_config"

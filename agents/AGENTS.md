@@ -9,24 +9,25 @@ wires it into each tool). Change it there, never in a tool's own copy.
 - `~/code` holds only real projects, each a clone of a GitHub repository.
   Never create, `git init` or clone a repository there unless the user asked
   for that exact repository.
-- Throwaway work goes in `~/.agents/scratch/<short-name>/`: experiments,
-  test clones, downloads, generated files only this task needs. Anything left
-  untouched there for 7 days is deleted, so keep nothing there that must last.
+- Throwaway work (experiments, test clones, downloads, files only this task
+  needs) goes in the temporary folder your tool gives you, or `$TMPDIR`; on
+  `mac-old`, `~/.agents/scratch/<short-name>/` works too (deleted after 7 days
+  without use). Keep nothing there that must last.
 - Do not write into the home folder itself, the Desktop, Documents or
   Downloads unless the user asked for it.
-- Agent state and caches live under `~/.agents/` (each tool's folder, e.g.
-  `~/.claude`, is a link into it). Do not create new caches or dot-folders
-  elsewhere.
-- Do not add your own folders at the top of `~/.agents/` either: a task's files
-  go in `scratch/`, and what must last goes in the project (its git-ignored
-  `artifacts/`). A big tool a project needs for good (an SDK, a virtual machine)
-  is the one exception: tell Florion its size first. The weekly clean-up reports
-  to him whatever appears in `~`, `~/code` and `~/.agents`.
+- Leave agent state where each tool puts it (`~/.claude`, `~/.codex`) and do
+  not create new caches, dot-folders or folders in `~/.agents`. What a task must
+  keep goes in the project (its git-ignored `artifacts/`). A big tool a project
+  needs for good (an SDK, a virtual machine) is the one exception: tell Florion
+  its size first. The weekly clean-up reports to him whatever appears in `~`,
+  `~/code` and `~/.agents`.
+- Work inside your tool's sandbox. Leave it only for what cannot run inside
+  (Xcode builds, simulators, USB devices, `git push`), never to put files
+  somewhere else.
 - Do not install anything globally (brew, `pnpm -g`, `npm -g`, `pip --user`,
   `cargo install`, `go install`…) unless the user asked. A tool needed for good
   belongs in mac-setup's `Brewfile`: say so instead.
-- When the task is done, delete what you created in the scratch folder and no
-  longer need.
+- When the task is done, delete the throwaway files you created and no longer need.
 
 ## Project memory: one place, every agent
 

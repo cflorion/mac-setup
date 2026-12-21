@@ -249,11 +249,10 @@ link:
 		fi; \
 	done
 
-# AI agents: their files in one folder (~/.agents, ~/.claude and ~/.codex link
-# there) and one shared rule file, agents/AGENTS.md (never pollute ~/code;
-# throwaway work in ~/.agents/scratch, wiped by the weekly cleanup after 7 days).
+# AI agents: one shared rule file, agents/AGENTS.md, their built-in sandboxes on
+# (each tool keeps its own folder), and one shared memory.
 agents:
-	@echo "==> Gathering AI agents' files in ~/.agents..."
+	@echo "==> AI agents: shared rules and built-in sandboxes..."
 	@bash ./agents/agents-home.sh
 	@echo "==> Wiring the shared agent memory (~/code/agent-memory)..."
 	@bash ./agents/agent-memory.sh

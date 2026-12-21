@@ -141,10 +141,10 @@ sweep_worktrees() {
 
 sweep_agents() {
   sweep_children "$HOME/.agents/scratch" "$scratch_days"
-  sweep_worktrees "$HOME/.agents/codex/worktrees"
-  sweep_old_files "$HOME/.agents/codex/sessions"
-  sweep_old_files "$HOME/.agents/codex/archived_sessions"
-  sweep_old_files "$HOME/.agents/claude/debug"
+  sweep_worktrees "$HOME/.codex/worktrees"
+  sweep_old_files "$HOME/.codex/sessions"
+  sweep_old_files "$HOME/.codex/archived_sessions"
+  sweep_old_files "$HOME/.claude/debug"
   sweep_old_files "$HOME/Library/Caches/claude-cli-nodejs"
 }
 

@@ -94,7 +94,7 @@ done < <(/bin/ls -1 /Applications | grep '\.app$')
 (( manual )) || echo "  (none)"
 
 echo ""
-echo "── In ~/code, not a cloned repository (agents' leftovers? throwaway work goes in ~/.agents/scratch)"
+echo "── In ~/code, not a cloned repository (agents' leftovers?)"
 stray=0
 for path in "$HOME/code"/* "$HOME/code"/.[!.]*; do
   [[ -e "$path" ]] || continue
@@ -112,4 +112,7 @@ for path in "$HOME/code"/* "$HOME/code"/.[!.]*; do
   stray=$((stray + 1))
 done
 (( stray )) || echo "  (none)"
-[[ -d "$HOME/.agents" ]] && echo "  Agent files: ~/.agents takes $(du -sh "$HOME/.agents" 2>/dev/null | cut -f1)"
+for d in .claude .codex; do
+  [[ -d "$HOME/$d" ]] && echo "  Agent files: ~/$d takes $(du -sh "$HOME/$d/" 2>/dev/null | cut -f1)"
+done
+true
