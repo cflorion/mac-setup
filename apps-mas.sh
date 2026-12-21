@@ -27,7 +27,7 @@ if [[ "${1:-}" == --check ]]; then
   missing=()
   for entry in "${APPS[@]}"; do
     # mas list relies on Spotlight, which is not ready on a new Mac.
-    grep -qxF "${entry%% *}" <<<"$installed" || [[ -d "/Applications/${entry#* }.app" ]] || missing+=("${entry#* }")
+    grep -qxF "${entry%% *}" <<<"$installed" || compgen -G "/Applications/${entry#* }*.app" >/dev/null || missing+=("${entry#* }")
   done
   if (( ${#missing[@]} )); then
     list="$(printf '%s, ' "${missing[@]}")"
