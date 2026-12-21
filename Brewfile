@@ -119,6 +119,7 @@ cask "pixelsnap"
 cask "vlc"
 cask "sozercan/repo/kaset"
 cask "plezy"
+cask "calibre"
 
 # --- Browsers ---
 cask "ladybird"
