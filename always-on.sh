@@ -1,24 +1,28 @@
 #!/usr/bin/env bash
 #
-# always-on.sh - Keep the M1 Max at home (old, later retro) reachable after a restart, before
-# anyone logs in, so it can be restarted from afar (Screens, VNC, SSH).
+# always-on.sh - Keep the home Macs reachable after a restart, before anyone
+# logs in, so they can be restarted from afar (Screens, VNC, SSH).
 #
+# Both home Macs, the M1 Max (old, later retro) and gloss:
 #   - Tailscale runs as the command-line tailscaled system daemon (formula
 #     `tailscale`, see the Brewfile) instead of the app, which only starts
 #     after login. The app is removed.
+#   - The Mac starts again by itself after a power cut.
+#   - The Mac never sleeps (sleep 0, disksleep 0; gloss: only on its charger).
+#
+# The M1 Max only:
 #   - FileVault is turned off: with it on, a restart stops at the disk unlock
 #     screen, before macOS and the network start.
-#   - The Mac starts again by itself after a power cut.
-#   - The Mac never sleeps (sleep 0, disksleep 0), only its display does:
-#     after 2 min idle, and right away when a screen sharing session (Screens)
-#     ends, through the LaunchDaemon in always-on/.
+#   - Its display sleeps after 2 min idle, and right away when a screen sharing
+#     session (Screens) ends, through the LaunchDaemon in always-on/.
 #   - The screen never locks: no session password when the display or the
 #     screen saver comes back (sysadminctl -screenLock off).
 #   - The session opens by itself after a restart (auto-login, possible
 #     only with FileVault off).
 #
-# On the other Macs it changes nothing: FileVault stays on there (Florion,
-# 2026-12-21), and it only reminds when it is off. Since macOS 26 a Mac with
+# On gloss and mat FileVault, the screen lock and the login password stay on
+# (Florion, 2026-12-21); it only reminds when FileVault is off. mat gets nothing
+# else. Since macOS 26 a Mac with
 # Remote Login on can be unlocked over SSH after a restart, with the account's
 # password only (man apple_ssh_and_filevault). Tailscale is not up yet at that
 # point, so go through the M1 Max: ssh iongloss@mac-gloss.local from there.
@@ -30,13 +34,16 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 name=$("$here/machine-name.sh" get)
-if [[ "$name" != old && "$name" != retro ]]; then
-  if fdesetup status | grep -q "FileVault is Off"; then
-    "$here/manual-step.sh" "FileVault is off on this Mac: System Settings > Privacy & Security > FileVault > Turn On" \
-      "and keep the recovery key in the Passwords app"
-  else
-    echo "   Not the M1 Max (${name:-no name}): FileVault stays on, nothing to do"
-  fi
+case "$name" in
+  old | retro) locked=no ;;
+  *) locked=yes ;;
+esac
+if [[ "$locked" == yes ]] && fdesetup status | grep -q "FileVault is Off"; then
+  "$here/manual-step.sh" "FileVault is off on this Mac: System Settings > Privacy & Security > FileVault > Turn On" \
+    "and keep the recovery key in the Passwords app"
+fi
+if [[ "$locked" == yes && "$name" != gloss ]]; then
+  echo "   Not a home Mac (${name:-no name}): nothing else to do"
   exit 0
 fi
 
@@ -66,6 +73,7 @@ else
       "then delete the former entry of this Mac in https://login.tailscale.com/admin/machines"
 fi
 
+if [[ "$locked" == no ]]; then
 echo "==> FileVault"
 if fdesetup status | grep -q "FileVault is On"; then
   echo "   Turning FileVault off (asks for your Mac password; decryption runs in the background)"
@@ -73,12 +81,22 @@ if fdesetup status | grep -q "FileVault is On"; then
 else
   echo "   $(fdesetup status | head -1)"
 fi
+fi
 
 echo "==> Start again after a power cut"
 if [[ "$(pmset -g | awk '/autorestart/ {print $2}')" != 1 ]]; then
   sudo pmset -a autorestart 1
 fi
 echo "   autorestart on"
+
+if [[ "$locked" == yes ]]; then
+  echo "==> Never sleep on the charger"
+  # The display keeps its own delay: here each wake asks for the password.
+  have=$(pmset -g custom | awk '/^AC Power/ {ac = 1; next} /^[^ ]/ {ac = 0} ac && ($1 == "sleep" || $1 == "disksleep") {print $1, $2}' | sort | xargs)
+  [[ "$have" == "disksleep 0 sleep 0" ]] || sudo pmset -c sleep 0 disksleep 0
+  echo "   sleep 0 disksleep 0"
+  exit 0
+fi
 
 echo "==> Never sleep, only the display"
 want="sleep 0 disksleep 0 displaysleep 2"

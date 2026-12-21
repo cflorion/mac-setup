@@ -133,10 +133,10 @@ cask "homerow"
 cask "sf-symbols"
 cask "stats"
 cask "protonvpn"
-# Old (the home Mac) runs the command-line tailscaled as a system daemon, which
+# The home Macs run the command-line tailscaled as a system daemon, which
 # starts before anyone logs in (always-on.sh); the app only starts after login.
-cask "tailscale-app" unless %w[old retro].include?(MAC_NAME)
-brew "tailscale" if %w[old retro].include?(MAC_NAME)
+cask "tailscale-app" unless %w[old retro gloss].include?(MAC_NAME)
+brew "tailscale" if %w[old retro gloss].include?(MAC_NAME)
 
 # --- Fonts ---
 cask "font-jetbrains-mono-nerd-font"
