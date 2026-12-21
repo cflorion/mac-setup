@@ -26,7 +26,10 @@
 # (Florion, 2026-12-21); it only reminds when FileVault is off. Since macOS 26 a Mac with
 # Remote Login on can be unlocked over SSH after a restart, with the account's
 # password only (man apple_ssh_and_filevault). Tailscale is not up yet at that
-# point, so go through the M1 Max: ssh iongloss@mac-gloss.local from there.
+# point, so go through the M1 Max: ssh iongloss@mac-gloss.local from there
+# (tested 2026-12-21). That opens the disk, SSH and Tailscale, not the session:
+# LaunchAgents such as the build service wait for a login, made from afar with
+# Screen Sharing (VNC), which only System Settings can turn on.
 #
 # Needs sudo. Run it at home, not over
 # Tailscale: switching from the app to the daemon drops the connection.
@@ -112,6 +115,13 @@ if [[ "$locked" == yes ]]; then
   have=$(pmset -g custom | awk '/^AC Power/ {ac = 1; next} /^[^ ]/ {ac = 0} ac && ($1 == "sleep" || $1 == "disksleep") {print $1, $2}' | sort | xargs)
   [[ "$have" == "disksleep 0 sleep 0" ]] || sudo pmset -c sleep 0 disksleep 0
   echo "   sleep 0 disksleep 0"
+  echo "==> Screen Sharing, to open the session from afar after a restart"
+  if nc -z -G 2 localhost 5900 >/dev/null 2>&1; then
+    echo "   on"
+  else
+    "$here/manual-step.sh" "Screen Sharing is off: System Settings > General > Sharing > Screen Sharing" \
+      "without it nobody can open this Mac's session from afar, and builds wait for it"
+  fi
   exit 0
 fi
 
