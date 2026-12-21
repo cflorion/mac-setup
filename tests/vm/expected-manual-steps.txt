@@ -1,0 +1,21 @@
+# Steps make install leaves to a person, known and accepted: one regular
+# expression per line. Any other one fails the VM test (guest.sh), so that a new
+# manual step is a decision, not a surprise.
+
+# Every new Mac
+^Last, log out and back in
+^So the other home Mac can reach this one
+^Raycast: set its hotkey
+^App Store apps missing
+^Hyper shortcuts do nothing
+^Safari: open new windows
+
+# Only because nobody signs in or clicks in the VM
+^Tailscale: 
+^FileVault is off on this Mac
+^Screen Sharing is off
+^Screen lock \(Old\)
+^Auto-login \(Old\)
+^Safari web app Google Chat
+^SimCrashDismiss needs Accessibility
+^Open OrbStack once

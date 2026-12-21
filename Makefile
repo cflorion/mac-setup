@@ -26,7 +26,7 @@ TRACKERS_MAC := gloss
 # crash dialogs there and is removed elsewhere.
 SIM_CRASH_DISMISS_MACS := old retro
 
-.PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
+.PHONY: vm-setup vm-test vm-again all install update sync drift leave projects secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
@@ -50,6 +50,18 @@ sync:
 		$(MAKE) --no-print-directory update; status=$$?; \
 		./drift.sh; \
 		./manual-step.sh --show; exit $$status
+
+# Try the whole installation in a virtual Mac, nothing changes on this one
+# (tests/vm/install-vm.sh): vm-setup once, vm-test in a brand new Mac, vm-again
+# over the last one. VM_NAME=retro|gloss|mat, REF=commit or branch.
+vm-setup:
+	@./tests/vm/install-vm.sh setup
+
+vm-test:
+	@./tests/vm/install-vm.sh run $(REF)
+
+vm-again:
+	@./tests/vm/install-vm.sh again $(REF)
 
 # Read-only report: apps installed here but not in the repo, and the reverse
 drift:

@@ -1,0 +1,12 @@
+#!/bin/bash
+# In the test VM only (see ../install-vm.sh): GitHub, signed in, with the
+# repositories of ~/vm-test/repos. Everything else fails, as if offline.
+case "${1:-} ${2:-}" in
+  "auth status" | "auth login") exit 0 ;;
+  "repo clone")
+    repo="$HOME/vm-test/repos/${3##*/}.git"
+    [ -d "$repo" ] || { echo "vm-test gh: no $3 in the VM" >&2; exit 1; }
+    exec git clone -q "$repo" "${4:-${3##*/}}"
+    ;;
+  *) echo "vm-test gh: not available: $*" >&2; exit 1 ;;
+esac

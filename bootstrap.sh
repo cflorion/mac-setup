@@ -10,7 +10,8 @@
 #
 set -euo pipefail
 
-REPO_URL="https://github.com/cflorion/mac-setup.git"
+# The two MAC_SETUP_* overrides are for the test VM (tests/vm/install-vm.sh).
+REPO_URL="${MAC_SETUP_REPO_URL:-https://github.com/cflorion/mac-setup.git}"
 REPO_DIR="$HOME/code/mac-setup"
 ROLE_FILE="$HOME/.config/mac-setup/role"
 NAME_FILE="$HOME/.config/mac-setup/name"
@@ -41,6 +42,18 @@ echo "   mac-$name ($role)"
 
 echo "==> Installing Command Line Tools if missing"
 if ! xcode-select -p >/dev/null 2>&1; then
+  # softwareupdate only lists them while this file exists (Homebrew's installer
+  # does the same). The dialog is the fallback.
+  clt_flag=/tmp/.com.apple.dt.CommandLineTools.installondemand.in-progress
+  touch "$clt_flag"
+  clt="$(softwareupdate -l 2>/dev/null | sed -n 's/^\* Label: \(Command Line Tools.*\)$/\1/p' | sort -V | tail -n 1 || true)"
+  if [[ -n "$clt" ]]; then
+    echo "   $clt"
+    sudo softwareupdate -i "$clt" || true
+  fi
+  rm -f "$clt_flag"
+fi
+if ! xcode-select -p >/dev/null 2>&1; then
   xcode-select --install || true
   echo "   Confirm the installation in the dialog; waiting for it to finish..."
   until xcode-select -p >/dev/null 2>&1; do sleep 10; done
@@ -58,6 +71,8 @@ if [[ -x /opt/homebrew/bin/brew ]]; then
 elif [[ -x /usr/local/bin/brew ]]; then
   eval "$(/usr/local/bin/brew shellenv)"
 fi
+
+if [[ -n "${MAC_SETUP_TEST_BIN:-}" ]]; then export PATH="$MAC_SETUP_TEST_BIN:$PATH"; fi
 
 echo "==> Creating code workspace"
 mkdir -p "$HOME/code"

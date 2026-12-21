@@ -1,0 +1,4 @@
+#!/bin/bash
+# In the test VM only (see ../install-vm.sh): installed, but nobody signs in.
+echo "vm-test tailscale: not signed in: $*" >&2
+exit 1

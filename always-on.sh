@@ -51,7 +51,8 @@ if [[ -z "$name" ]]; then
   exit 0
 fi
 
-export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
+# MAC_SETUP_TEST_BIN: stand-ins of the test VM (tests/vm).
+export PATH="${MAC_SETUP_TEST_BIN:+$MAC_SETUP_TEST_BIN:}/opt/homebrew/bin:/opt/homebrew/sbin:$PATH"
 daemon=/Library/LaunchDaemons/com.tailscale.tailscaled.plist
 
 echo "==> Tailscale as a system daemon"
