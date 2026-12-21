@@ -17,7 +17,13 @@
 #   - The session opens by itself after a restart (auto-login, possible
 #     only with FileVault off).
 #
-# Does nothing on the other Macs. Needs sudo. Run it at home, not over
+# On the other Macs it changes nothing: FileVault stays on there (Florion,
+# 2026-12-21), and it only reminds when it is off. Since macOS 26 a Mac with
+# Remote Login on can be unlocked over SSH after a restart, with the account's
+# password only (man apple_ssh_and_filevault). Tailscale is not up yet at that
+# point, so go through the M1 Max: ssh iongloss@mac-gloss.local from there.
+#
+# Needs sudo. Run it at home, not over
 # Tailscale: switching from the app to the daemon drops the connection.
 #
 set -euo pipefail
@@ -25,7 +31,12 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 name=$("$here/machine-name.sh" get)
 if [[ "$name" != old && "$name" != retro ]]; then
-  echo "   Not the M1 Max (${name:-no name}): nothing to do"
+  if fdesetup status | grep -q "FileVault is Off"; then
+    "$here/manual-step.sh" "FileVault is off on this Mac: System Settings > Privacy & Security > FileVault > Turn On" \
+      "and keep the recovery key in the Passwords app"
+  else
+    echo "   Not the M1 Max (${name:-no name}): FileVault stays on, nothing to do"
+  fi
   exit 0
 fi
 
