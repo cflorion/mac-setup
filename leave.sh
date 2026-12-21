@@ -211,7 +211,7 @@ key="$HOME/.config/mac-setup/age-key.txt"
 if [[ -s "$key" ]]; then
   key_sum="$(shasum -a 256 "$key" | cut -d' ' -f1)"
   elsewhere=""
-  for m in mac-old mac-gloss mac-mat; do
+  for m in mac-old mac-retro mac-gloss mac-mat; do
     [[ "$m" == "mac-$mac" ]] && continue
     s="$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$m" 'shasum -a 256 ~/.config/mac-setup/age-key.txt 2>/dev/null' 2>/dev/null | cut -d' ' -f1)" || true
     [[ "$s" == "$key_sum" ]] && elsewhere="$elsewhere $m"

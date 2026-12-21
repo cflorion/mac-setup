@@ -2,9 +2,10 @@
 #
 # machine-name.sh - The name of this Mac, after its screen.
 #
-#   old      the M1 Max at home (the home Mac: role desktop)
+#   old      the M1 Max at home (role desktop), until it is reinstalled
+#   retro    the same M1 Max, once reinstalled (role desktop)
 #   gloss    the MacBook Pro with a classic glossy screen (role laptop)
-#   mat      the Mac with a nano-texture screen, arriving January 2027 (role laptop)
+#   mat      the Mac with a nano-texture screen, it travels (role laptop)
 #
 #   ./machine-name.sh set NAME   write ~/.config/mac-setup/name, the role that
 #                                goes with it, and apply the name
@@ -24,7 +25,7 @@ name_file="$config_dir/name"
 role_file="$config_dir/role"
 
 valid() {
-  case "$1" in old | gloss | mat) return 0 ;; *) return 1 ;; esac
+  case "$1" in old | retro | gloss | mat) return 0 ;; *) return 1 ;; esac
 }
 
 get() {
@@ -37,7 +38,7 @@ apply() {
   local name host current
   name=$(get)
   if [[ -z "$name" ]]; then
-    "$here/manual-step.sh" "Name this Mac: make name NAME=old|gloss|mat"
+    "$here/manual-step.sh" "Name this Mac: make name NAME=retro|gloss|mat"
     return 0
   fi
   host="mac-$name"
@@ -71,12 +72,12 @@ tailscale_name() {
 set_name() {
   local name=${1:-}
   valid "$name" || {
-    echo "NAME must be old, gloss or mat" >&2
+    echo "NAME must be retro, gloss or mat (old until the M1 Max is reinstalled)" >&2
     exit 1
   }
   mkdir -p "$config_dir"
   printf '%s\n' "$name" >"$name_file"
-  if [[ "$name" == old ]]; then
+  if [[ "$name" == old || "$name" == retro ]]; then
     echo desktop >"$role_file"
   else
     echo laptop >"$role_file"

@@ -1,7 +1,8 @@
 DOTFILES_DIR := $(shell pwd)/dotfiles
 CONFIG_DIR := $(HOME)/.config
 
-# This Mac's name (old, gloss, mat: see machine-name.sh), set by bootstrap.sh
+# This Mac's name (retro, gloss, mat; the M1 Max is
+# still old until it is reinstalled: see machine-name.sh), set by bootstrap.sh
 # or `make name`, which also writes the role that goes with it.
 # This Mac's role, read from a local file written by `make name` or `make role`:
 #   desktop  a home Mac: takes builds, gets the signing keys
@@ -20,9 +21,9 @@ UPDATE_STEPS := retired brew node link secrets projects agents skhd macos dither
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
 TRACKERS_MAC := gloss
 
-# CI jobs boot iOS simulators all day on Old only: SimCrashDismiss closes their
+# CI jobs boot iOS simulators all day on the M1 Max only: SimCrashDismiss closes their
 # crash dialogs there and is removed elsewhere.
-SIM_CRASH_DISMISS_MAC := old
+SIM_CRASH_DISMISS_MACS := old retro
 
 .PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-key name machine-name always-on role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
@@ -81,7 +82,7 @@ projects:
 leave:
 	@./leave.sh
 
-# Name this Mac (old | gloss | mat): writes the name and its role, and renames
+# Name this Mac (retro | gloss | mat): writes the name and its role, and renames
 # the Mac mac-NAME (asks for the sudo password)
 name:
 	@./machine-name.sh set "$(NAME)"
@@ -297,13 +298,13 @@ trackers:
 	fi
 
 # SimCrashDismiss (apps/sim-crash-dismiss): closes the "quit unexpectedly"
-# dialogs of iOS Simulator processes, keeps those of real Mac apps. mac-old only;
+# dialogs of iOS Simulator processes, keeps those of real Mac apps. SIM_CRASH_DISMISS_MACS only;
 # removed elsewhere. Needs Accessibility, asked again after each rebuild.
 sim-crash-dismiss:
 	@mkdir -p $(HOME)/Library/LaunchAgents
 	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist 2>/dev/null || true
-	@if [ "$$(./machine-name.sh get)" = "$(SIM_CRASH_DISMISS_MAC)" ]; then \
-		echo "==> Installing SimCrashDismiss (mac-$(SIM_CRASH_DISMISS_MAC))..."; \
+	@if [ -n "$(filter $(SIM_CRASH_DISMISS_MACS),$(shell ./machine-name.sh get))" ]; then \
+		echo "==> Installing SimCrashDismiss..."; \
 		bash ./apps/sim-crash-dismiss/build.sh; \
 		sed "s|__HOME__|$(HOME)|g" launchd/io.github.cflorion.sim-crash-dismiss.plist > $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist; \
 		launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist; \
@@ -314,7 +315,7 @@ sim-crash-dismiss:
 	else \
 		/bin/rm -f $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist; \
 		/bin/rm -rf $(HOME)/Applications/SimCrashDismiss.app; \
-		echo "==> SimCrashDismiss: mac-$(SIM_CRASH_DISMISS_MAC) only, not installed here"; \
+		echo "==> SimCrashDismiss: $(SIM_CRASH_DISMISS_MACS) only, not installed here"; \
 	fi
 
 # Build the EyeBreak menu-bar app (20-20-20 eye breaks) into ~/Applications

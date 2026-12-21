@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# always-on.sh - Keep Old (the home Mac) reachable after a restart, before
+# always-on.sh - Keep the M1 Max at home (old, later retro) reachable after a restart, before
 # anyone logs in, so it can be restarted from afar (Screens, VNC, SSH).
 #
 #   - Tailscale runs as the command-line tailscaled system daemon (formula
@@ -24,8 +24,8 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 name=$("$here/machine-name.sh" get)
-if [[ "$name" != old ]]; then
-  echo "   Not Old (${name:-no name}): nothing to do"
+if [[ "$name" != old && "$name" != retro ]]; then
+  echo "   Not the M1 Max (${name:-no name}): nothing to do"
   exit 0
 fi
 
@@ -50,8 +50,8 @@ else
   # --operator lets this user run `tailscale set` without sudo. --reset
   # because the daemon may keep settings from an earlier setup
   # (e.g. --accept-routes), and `tailscale up` refuses to run without them.
-  sudo tailscale up --reset --hostname=mac-old --operator="$USER" --accept-routes --timeout=5m ||
-    "$here/manual-step.sh" "Tailscale (Old): sudo tailscale up --reset --hostname=mac-old --operator=$USER --accept-routes" \
+  sudo tailscale up --reset --hostname="mac-$name" --operator="$USER" --accept-routes --timeout=5m ||
+    "$here/manual-step.sh" "Tailscale: sudo tailscale up --reset --hostname=mac-$name --operator=$USER --accept-routes" \
       "then delete the former entry of this Mac in https://login.tailscale.com/admin/machines"
 fi
 

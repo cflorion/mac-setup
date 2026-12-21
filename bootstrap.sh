@@ -4,7 +4,7 @@
 # Can be run standalone via:
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/cflorion/mac-setup/main/bootstrap.sh)"
 #
-# Set MAC_NAME=old|gloss|mat to skip the name question (old is the home Mac,
+# Set MAC_NAME=retro|gloss|mat to skip the name question (retro is the M1 Max,
 # role desktop; the others are laptops). MAC_ROLE=desktop|laptop overrides the role.
 # For ongoing updates, use: make sync
 #
@@ -26,12 +26,12 @@ echo "==> This Mac's name"
 name="${MAC_NAME:-$(cat "$NAME_FILE" 2>/dev/null || true)}"
 # Its name until 2026-12-21.
 if [[ "$name" == glossy ]]; then name=gloss; fi
-while [[ "$name" != old && "$name" != gloss && "$name" != mat ]]; do
-  read -r -p "   old (M1 Max at home), gloss (glossy screen) or mat (nano-texture screen)? " name
+while [[ "$name" != old && "$name" != retro && "$name" != gloss && "$name" != mat ]]; do
+  read -r -p "   retro (M1 Max at home), gloss (glossy screen) or mat (nano-texture screen)? " name
 done
 role="${MAC_ROLE:-}"
 if [[ "$role" != desktop && "$role" != laptop ]]; then
-  [[ "$name" == old ]] && role=desktop || role=laptop
+  [[ "$name" == old || "$name" == retro ]] && role=desktop || role=laptop
 fi
 mkdir -p "$(dirname "$ROLE_FILE")"
 echo "$name" > "$NAME_FILE"

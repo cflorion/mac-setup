@@ -52,7 +52,7 @@ All devices are on one tailnet; reach them as `<name>` or
 
 | Tailscale name | What it is |
 |---|---|
-| `mac-old` | MacBook Pro M1 Max, 64 GB (also its ComputerName/hostname) |
+| `mac-old` | MacBook Pro M1 Max, 64 GB (also its ComputerName/hostname); becomes `mac-retro` when it is reinstalled |
 | `mac-gloss` | MacBook Pro M5 Pro, 64 GB, glossy screen (`mac-glossy` until its reinstall on 21 December 2026) |
 | `chezion-ovh` | Linux server at OVH |
 | `chezion-agent-vault` | Linux server, tagged device |

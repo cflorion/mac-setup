@@ -24,7 +24,7 @@ move() {
   local job=$1 to=$2 from tmp
   from="$(holder "$job")"
   [[ -n "$from" ]] || { echo "Unknown job: $job (see: make posts)" >&2; exit 1; }
-  case "$to" in old | gloss | mat) ;; *) echo "TO must be old, gloss or mat" >&2; exit 1 ;; esac
+  case "$to" in old | retro | gloss | mat) ;; *) echo "TO must be old, retro, gloss or mat" >&2; exit 1 ;; esac
   [[ "$from" != "$to" ]] || { echo "mac-$to already holds $job"; return 0; }
   if [[ "$from" != "$me" && "${FORCE:-0}" != 1 ]]; then
     echo "mac-$from holds $job: run this there, or FORCE=1 if that Mac is gone" >&2

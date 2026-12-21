@@ -1,4 +1,4 @@
-# This Mac's name (old, gloss, mat), written by `make name`.
+# This Mac's name (old, retro, gloss, mat), written by `make name`.
 MAC_NAME = (File.read(File.expand_path("~/.config/mac-setup/name")).strip rescue "")
 
 # Homebrew 6 refuses items of third-party taps until trusted: trust only the item used.
@@ -135,8 +135,8 @@ cask "stats"
 cask "protonvpn"
 # Old (the home Mac) runs the command-line tailscaled as a system daemon, which
 # starts before anyone logs in (always-on.sh); the app only starts after login.
-cask "tailscale-app" unless MAC_NAME == "old"
-brew "tailscale" if MAC_NAME == "old"
+cask "tailscale-app" unless %w[old retro].include?(MAC_NAME)
+brew "tailscale" if %w[old retro].include?(MAC_NAME)
 
 # --- Fonts ---
 cask "font-jetbrains-mono-nerd-font"

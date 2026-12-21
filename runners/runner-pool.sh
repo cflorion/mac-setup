@@ -15,7 +15,7 @@
 # nothing has to be re-configured when a repository moves.
 #
 # Each runner also gets the labels self-hosted, macOS, ARM64, mac-ROLE
-# (mac-desktop / mac-laptop) and mac-NAME (mac-old / mac-gloss / mac-mat,
+# (mac-desktop / mac-laptop) and mac-NAME (mac-old / mac-retro / mac-gloss / mac-mat,
 # when `make name` was run). Jobs run natively on the Mac, as this user.
 #
 #   install     write the LaunchAgent, register the groups in RunnerBar, start
@@ -173,7 +173,7 @@ slot_loop() {
     -f "labels[]=mac-$(role)")
   local machine
   machine=$(cat "$name_file" 2>/dev/null || true)
-  case "$machine" in old | gloss | mat) args+=(-f "labels[]=mac-$machine") ;; esac
+  case "$machine" in old | retro | gloss | mat) args+=(-f "labels[]=mac-$machine") ;; esac
   local extra
   if [[ "$labels" != - ]]; then
     IFS=, read -r -a extra <<<"$labels"

@@ -1,4 +1,4 @@
-# Jobs that exactly one Mac holds at a time: "JOB MAC" (old, gloss or mat).
+# Jobs that exactly one Mac holds at a time: "JOB MAC" (old, retro, gloss or mat).
 # Everything else is the same on every Mac. See them: make posts. Move one,
 # from the Mac that holds it: make move JOB=tpe TO=gloss (posts.sh).
 #

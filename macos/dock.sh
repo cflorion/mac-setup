@@ -3,9 +3,10 @@ defaults write com.apple.dock magnification -bool false
 defaults write com.apple.dock mineffect -string "genie"
 defaults write com.apple.dock dblclickbehavior -string "Zoom"
 defaults write com.apple.dock minimize-to-application -bool false
-# mac-old (the home Mac, on a fixed screen) keeps a smaller Dock always shown, on the left;
+# mac-old, later mac-retro (the home Mac, on a fixed screen) keeps a smaller Dock always shown, on the left;
 # the laptops hide it to save screen space (Florion's choice, 2026-12-16).
-if [ "$(cat "$HOME/.config/mac-setup/name" 2>/dev/null)" = "old" ]; then
+mac_name="$(cat "$HOME/.config/mac-setup/name" 2>/dev/null)"
+if [ "$mac_name" = "old" ] || [ "$mac_name" = "retro" ]; then
   defaults write com.apple.dock tilesize -int 36
   defaults write com.apple.dock autohide -bool false
   defaults write com.apple.dock orientation -string "left"

@@ -14,7 +14,7 @@ A single line to paste in Terminal:
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/cflorion/mac-setup/main/bootstrap.sh)"
 ```
 
-It asks this Mac's name: **old** (the M1 Max at home), **gloss** or **mat**
+It asks this Mac's name: **retro** (the M1 Max at home), **gloss** or **mat**
 (after the screen),
 installs the Command Line Tools + Homebrew, clones this repo into
 `~/code/mac-setup`, then runs `make install` (everything else). A failed step
@@ -38,9 +38,9 @@ one Mac, put it in the `Brewfile` (or `apps-mas.sh`), commit, and run
 `make sync` on the other Mac. `make drift` lists what differs from the repo.
 
 Each Mac is named after its screen and called `mac-NAME` on the network:
-`mac-old` (the M1 Max at home), `mac-gloss` (glossy screen) and `mac-mat`
+`mac-retro` (the M1 Max at home, still `mac-old` until it is reinstalled), `mac-gloss` (glossy screen) and `mac-mat`
 (nano-texture screen). `make name NAME=…` sets it, with the role that goes
-with it in `~/.config/mac-setup/role`: `desktop` for old, `laptop` for the
+with it in `~/.config/mac-setup/role`: `desktop` for retro, `laptop` for the
 others (`make role ROLE=…` overrides it). The role keeps home-only jobs on one
 Mac: the Somneo sync. The daily trackers visit runs on Glossy only. Old also stays reachable
 after a restart, before anyone logs in (`make always-on`: Tailscale as a
@@ -61,7 +61,7 @@ after 2 minutes idle or as soon as a Screens session ends.
 | `make sync` | Pull the repo, apply it (`make update`), then show the drift |
 | `make update` | Fast update: Homebrew, Node, dotfiles, macOS settings |
 | `make drift` | List apps installed here but not in the repo, and the reverse |
-| `make name NAME=old\|gloss\|mat` | Name this Mac (and set its role) |
+| `make name NAME=retro\|gloss\|mat` | Name this Mac (and set its role) |
 | `make role ROLE=desktop\|laptop` | Override this Mac's role |
 | `make secrets-export` | Pack the secrets into an encrypted image for a new Mac |
 | `make secrets-import` | Restore them from that image (`DMG=…` to pick one) |
