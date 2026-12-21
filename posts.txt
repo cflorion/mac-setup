@@ -16,7 +16,7 @@ mac-journeys      old
 # Payment terminals, plugged in over USB: move the cables with the job.
 tpe               old
 # BOOX tablets, plugged in over USB too.
-boox              old
+boox              gloss
 # ioniontv's GitHub Actions service knows a single Mac: two would delete each
 # other's runners.
 ioniontv-runners  old
