@@ -60,6 +60,17 @@ fi
 if [[ ! -f "$daemon" ]]; then
   sudo "$(command -v tailscaled)" install-system-daemon
   sleep 3
+# The daemon runs a copy in /usr/local/bin that brew does not update. Not over
+# ssh: the restart could cut the session halfway and leave no daemon.
+elif [[ -x /usr/local/bin/tailscaled ]] &&
+  [[ "$(/usr/local/bin/tailscaled --version | head -1)" != "$(tailscaled --version | head -1)" ]]; then
+  if [[ -n "${SSH_CONNECTION:-}" ]]; then
+    "$here/manual-step.sh" "Tailscale's service is older than the installed version: run make always-on on the Mac itself"
+  else
+    echo "   Updating the service to $(tailscaled --version | head -1)"
+    sudo "$(command -v tailscaled)" install-system-daemon
+    sleep 3
+  fi
 fi
 if tailscale status >/dev/null 2>&1; then
   echo "   Signed in: $(tailscale status --peers=false | awk 'NR==1 {print $2}')"

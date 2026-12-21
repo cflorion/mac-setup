@@ -112,6 +112,10 @@ for path in "$HOME/code"/* "$HOME/code"/.[!.]*; do
   stray=$((stray + 1))
 done
 (( stray )) || echo "  (none)"
+if [[ -x /usr/local/bin/tailscaled ]] && command -v tailscaled >/dev/null &&
+  [[ "$(/usr/local/bin/tailscaled --version | head -1)" != "$(tailscaled --version | head -1)" ]]; then
+  echo "  Tailscale's service is older than the installed version: make always-on"
+fi
 for d in .claude .codex; do
   [[ -d "$HOME/$d" ]] && echo "  Agent files: ~/$d takes $(du -sh "$HOME/$d/" 2>/dev/null | cut -f1)"
 done
