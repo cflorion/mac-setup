@@ -1,0 +1,16 @@
+# Jobs that exactly one Mac holds at a time: "JOB MAC" (old, glossy or mat).
+# Everything else is the same on every Mac. See them: make posts. Move one,
+# from the Mac that holds it: make move JOB=tpe TO=glossy (posts.sh).
+#
+# builds: the Mac that takes GitHub builds first; the other home Mac only takes
+# them when that one is busy or off (runners/runner-pool.sh).
+builds            old
+# Payment terminals, plugged in over USB: move the cables with the job.
+tpe               old
+# BOOX tablets, plugged in over USB too.
+boox              old
+# ioniontv's GitHub Actions service knows a single Mac: two would delete each
+# other's runners.
+ioniontv-runners  old
+# One Somneo lamp.
+somneo            old

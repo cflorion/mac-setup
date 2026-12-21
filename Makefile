@@ -4,18 +4,17 @@ CONFIG_DIR := $(HOME)/.config
 # This Mac's name (old, glossy, mat: see machine-name.sh), set by bootstrap.sh
 # or `make name`, which also writes the role that goes with it.
 # This Mac's role, read from a local file written by `make name` or `make role`:
-#   desktop  the home Mac (old): also runs the home-only jobs below
-#   laptop   the travelling Macs (glossy, mat; default): skip them
+#   desktop  a home Mac: takes builds, gets the signing keys
+#   laptop   a travelling Mac (default): does not
+# Jobs only one Mac may run do not follow the role but the list in posts.txt.
 ROLE_FILE := $(HOME)/.config/mac-setup/role
 ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
 # one fails and lists the failures at the end. mas comes last: it needs a manual
 # App Store sign-in and downloads Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss
-UPDATE_STEPS := retired brew node link secrets projects agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss
-# Home-only: one Somneo is enough.
-DESKTOP_STEPS := somneo-sleep-sync
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
+UPDATE_STEPS := retired brew node link secrets projects agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
 
 # The tracker visits run on Glossy only, by name, not role (Florion's choice,
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
@@ -25,12 +24,7 @@ TRACKERS_MAC := glossy
 # crash dialogs there and is removed elsewhere.
 SIM_CRASH_DISMISS_MAC := old
 
-ifeq ($(ROLE),desktop)
-INSTALL_STEPS += $(DESKTOP_STEPS)
-UPDATE_STEPS += somneo-sleep-sync
-endif
-
-.PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-key name machine-name always-on role retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync safari-webapps claude-mods \
+.PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-key name machine-name always-on role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
@@ -107,6 +101,14 @@ role:
 	@mkdir -p "$(dir $(ROLE_FILE))"
 	@echo "$(ROLE)" > "$(ROLE_FILE)"
 	@echo "==> This Mac is now a $(ROLE) Mac ($(ROLE_FILE))"
+
+# Jobs that exactly one Mac holds (posts.txt). Move one, from the Mac that
+# holds it: make move JOB=tpe TO=glossy
+posts:
+	@./posts.sh list
+
+move:
+	@./posts.sh move "$(JOB)" "$(TO)"
 
 # Remove tools the repo dropped (Finicky), on this Mac and, through make sync,
 # on the other one: brew bundle never uninstalls.
@@ -424,7 +426,19 @@ msga:
 # Mirror the next scheduled Sleep Focus end to the Philips Somneo on the LAN.
 # The iPhone alarm remains untouched and authoritative; the script only programs
 # a one-shot Somneo profile after validating the device and its readback.
+# Only on the Mac that holds the somneo post; its agents are removed elsewhere.
 somneo-sleep-sync:
+	@if ./posts.sh holds somneo; then \
+		$(MAKE) --no-print-directory somneo-install; \
+	else \
+		for label in com.user.somneo-focus-bridge com.user.somneo-sleep-sync; do \
+			launchctl bootout gui/$$(id -u)/$$label 2>/dev/null || true; \
+			/bin/rm -f "$(HOME)/Library/LaunchAgents/$$label.plist"; \
+		done; \
+		echo "==> Somneo sync: mac-$$(./posts.sh holder somneo) only, not installed here"; \
+	fi
+
+somneo-install:
 	@echo "==> Installing Somneo Sleep Focus sync..."
 	@mkdir -p $(HOME)/Library/LaunchAgents $(HOME)/Library/Logs "$(HOME)/Applications/Somneo Sleep Sync.app/Contents/MacOS"
 	@chmod +x $(DOTFILES_DIR)/bin/somneo-sleep-sync

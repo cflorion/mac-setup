@@ -26,6 +26,10 @@
 #   run         what launchd runs
 #   hook        job started/completed hook, called by the runner
 #
+# Two home Macs: the one that holds the "builds" post (posts.txt) goes first.
+# The other keeps no idle runner registered while the first has one waiting
+# for the same labels, so GitHub only sends it jobs when the first is busy or off.
+#
 # Default mode: on for the desktop, off for the laptop (role file of
 # `make role`). The laptop is turned on from RunnerBar or `make runners-on`.
 set -euo pipefail
@@ -105,6 +109,20 @@ slot_of() {
   printf '%s' "${1%-*}"
 }
 
+# Succeeds when the Mac that takes builds first has an idle runner for these
+# labels. When GitHub does not answer, this Mac takes jobs.
+stand_by() {
+  local scope=$1 labels=$2 first base count
+  first=$("$here/../posts.sh" holder builds 2>/dev/null || true)
+  [[ -n "$first" && "$first" != "$(cat "$name_file" 2>/dev/null || true)" ]] || return 1
+  base=$(api_base "$scope") || return 1
+  [[ "$labels" == - ]] && labels=""
+  count=$(gh api "$base?per_page=100" 2>/dev/null | jq --arg want "mac-$first${labels:+,$labels}" \
+    '[.runners[] | select(.status == "online" and (.busy | not))
+      | [.labels[].name] as $has | select(($want | split(",")) - $has == [])] | length' 2>/dev/null) || return 1
+  [[ "$count" =~ ^[0-9]+$ ]] && ((count > 0))
+}
+
 # The official runner, unpacked once; each slot is an APFS clone of it.
 ensure_template() {
   [[ -x "$template/run.sh" ]] && return 0
@@ -165,6 +183,11 @@ slot_loop() {
   while true; do
     if [[ "$(mode)" != on ]]; then
       sleep 10
+      continue
+    fi
+    if stand_by "$scope" "$labels"; then
+      echo standby >"$state/slots/$slot.error"
+      sleep 20
       continue
     fi
     name="${slot}-$(date +%s)"
@@ -259,6 +282,26 @@ release_idle() {
   done
 }
 
+# The first Mac is free again: give up the idle runners it can serve. GitHub
+# refuses to delete a runner that just took a job, which is then left alone.
+yield_idle() {
+  local id scope slots labels n slot runner_id pid
+  while read -r id scope slots labels; do
+    for ((n = 1; n <= slots; n++)); do
+      slot="$(role)-${id}-${n}"
+      [[ -f "$state/slots/$slot.runner" && ! -f "$state/jobs/$slot.json" ]] || continue
+      stand_by "$scope" "$labels" || continue
+      read -r runner_id _ <"$state/slots/$slot.runner"
+      delete_runner "$scope" "$runner_id" || continue
+      log "$slot: the first Mac is free, standing by"
+      pid=$(cat "$state/slots/$slot.pid" 2>/dev/null || true)
+      [[ -n "$pid" ]] || continue
+      pkill -TERM -P "$pid" 2>/dev/null || true
+      kill -TERM "$pid" 2>/dev/null || true
+    done
+  done < <(groups)
+}
+
 run() {
   command -v gh >/dev/null || fail 'gh is missing'
   command -v jq >/dev/null || fail 'jq is missing'
@@ -282,7 +325,7 @@ run() {
     log "$id: $slots slot(s) on $scope"
   done < <(groups)
 
-  local last_mode
+  local last_mode beats=0
   last_mode=$(mode)
   while true; do
     if [[ "$(mode)" != "$last_mode" ]]; then
@@ -290,6 +333,8 @@ run() {
       log "mode: $last_mode"
       [[ "$last_mode" == off ]] && release_idle
     fi
+    beats=$((beats + 1))
+    if [[ "$last_mode" == on ]] && ((beats % 6 == 0)); then yield_idle; fi
     write_states
     keep_awake "$(find "$state/jobs" -name '*.json' | wc -l | tr -d ' ')"
     sleep "$beat_seconds" &
@@ -368,6 +413,8 @@ status() {
         printf '  %s: busy, %s\n' "$slot" "$(jq -r '.workflow + " / " + .name' "$state/jobs/$slot.json")"
       elif [[ -f "$state/slots/$slot.runner" ]]; then
         printf '  %s: waiting for a job\n' "$slot"
+      elif [[ "$(cat "$state/slots/$slot.error" 2>/dev/null)" == standby ]]; then
+        printf '  %s: standing by, the first Mac is free\n' "$slot"
       elif [[ -f "$state/slots/$slot.error" ]]; then
         printf '  %s: error, %s\n' "$slot" "$(head -c 160 "$state/slots/$slot.error")"
       else
