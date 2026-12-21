@@ -122,6 +122,8 @@ cmd_push() {
   echo "  Secrets vault: $n file(s) added or updated"
 }
 
+can_sign() { security find-identity -v -p codesigning 2>/dev/null | grep '"' >/dev/null; }
+
 cmd_pull() {
   need_vault
   if [[ ! -s "$key" ]]; then
@@ -154,8 +156,12 @@ cmd_pull() {
     (umask 077; age -d -i "$key" -o "$out" "$vault/vault/$rel.age")
     n=$((n + 1))
   done <"$vault/index.tsv"
-  if [[ -f "$vault/keychain/identities.p12.age" && "$role" == desktop ]] &&
-     ! security find-identity -v -p codesigning 2>/dev/null | grep -q '"'; then
+  # Apple's own intermediate certificates, public: without them macOS calls the
+  # identities untrusted and nothing can be signed (new mac-gloss, 2026-12-21).
+  if [[ -f "$vault/keychain/intermediates.pem" && "$role" == desktop ]] && ! can_sign; then
+    security import "$vault/keychain/intermediates.pem" -k "$HOME/Library/Keychains/login.keychain-db" >/dev/null 2>&1 || true
+  fi
+  if [[ -f "$vault/keychain/identities.p12.age" && "$role" == desktop ]] && ! can_sign; then
     local p12 pass
     p12="$(mktemp -d)/identities.p12"
     age -d -i "$key" -o "$p12" "$vault/keychain/identities.p12.age"
@@ -193,6 +199,7 @@ cmd_identities() {
   mkdir -p "$vault/keychain"
   age -R "$vault/recipient.txt" -o "$vault/keychain/identities.p12.age" "$dir/identities.p12"
   printf '%s' "$pass" | age -R "$vault/recipient.txt" -o "$vault/keychain/passphrase.age"
+  security find-certificate -a -c "Apple Worldwide Developer Relations" -p >"$vault/keychain/intermediates.pem"
   security find-identity -v -p codesigning | grep '"' | sed -E 's/^ *[0-9]+\) [0-9A-F]+ //' >"$vault/keychain/identities.txt"
   /bin/rm -rf "$dir"
   commit_push "vault: $count code-signing identities from $(scutil --get LocalHostName)"
