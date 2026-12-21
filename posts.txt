@@ -3,11 +3,13 @@
 # from the Mac that holds it: make move JOB=tpe TO=gloss (posts.sh).
 #
 # builds: the Mac that takes GitHub builds first; the other home Mac only takes
-# them when that one is busy or off (runners/runner-pool.sh).
+# them when that one is busy or off (runners/runner-pool.sh). KissMail's Mac and
+# iPhone builds follow "publishing" instead: each one also publishes.
 builds            gloss
-# KissMail's Linux publication: its state (feeds, build numbers) lives in this
-# Mac's "KissMail Builds" folder, so copy that first when moving it, then run
-# make runners on both Macs.
+# KissMail's publications (Apple, Android, Linux, PaperVibeOS): each sends this
+# Mac's whole "KissMail Builds/site" online, so a Mac without the full folder
+# would erase the older downloads and the tablets' feeds. Copy the folder first,
+# move the Android runner with it, then run make runners on both Macs.
 publishing        old
 # KissMail's Mac journeys: their virtual machine (98 GB) is on this Mac's disk.
 mac-journeys      old
