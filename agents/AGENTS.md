@@ -17,6 +17,11 @@ wires it into each tool). Change it there, never in a tool's own copy.
 - Agent state and caches live under `~/.agents/` (each tool's folder, e.g.
   `~/.claude`, is a link into it). Do not create new caches or dot-folders
   elsewhere.
+- Do not add your own folders at the top of `~/.agents/` either: a task's files
+  go in `scratch/`, and what must last goes in the project (its git-ignored
+  `artifacts/`). A big tool a project needs for good (an SDK, a virtual machine)
+  is the one exception: tell Florion its size first. The weekly clean-up reports
+  to him whatever appears in `~`, `~/code` and `~/.agents`.
 - Do not install anything globally (brew, `pnpm -g`, `npm -g`, `pip --user`,
   `cargo install`, `go install`…) unless the user asked. A tool needed for good
   belongs in mac-setup's `Brewfile`: say so instead.

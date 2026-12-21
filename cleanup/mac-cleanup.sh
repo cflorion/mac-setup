@@ -25,6 +25,9 @@
 #     SCRATCH_DAYS days (default 7), Codex worktrees untouched for DAYS days
 #     (each a full checkout with its build outputs), Codex sessions, Claude Code debug logs and
 #     MCP log caches older than DAYS days
+#   - Named in the report, never removed: what appeared since the last weekly
+#     run in ~, ~/code and ~/.agents, and what agents keep in ~/.agents outside
+#     scratch when it is big (1 GB) or untouched for DAYS days
 set -euo pipefail
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -35,10 +38,13 @@ readonly auto_file="$HOME/.config/mac-setup/cleanup-auto"
 readonly log_dir="$HOME/Library/Logs/mac-cleanup"
 readonly report_file="$log_dir/last-report.txt"
 readonly code_dir="$HOME/code"
+readonly seen_file="$HOME/.local/state/mac-setup/home-seen.txt"
 
 mode=report
 total_kb=0
 lines=()
+strays=()
+new_count=0
 
 kb_of() {
   du -sk "$1" 2>/dev/null | awk '{print $1}'
@@ -228,6 +234,45 @@ sweep_all() {
   sweep_agents
 }
 
+# Top-level names in the places agents must not fill, one path per line.
+home_items() {
+  local dir
+  for dir in "$HOME" "$code_dir" "$HOME/.agents"; do
+    [[ -d "$dir" ]] && find "$dir" -mindepth 1 -maxdepth 1 ! -name .DS_Store 2>/dev/null
+  done | sort
+}
+
+# What appeared since the last weekly run, then what agents keep outside
+# scratch. The first run only takes the inventory.
+find_strays() {
+  local item kb
+  if [[ -f "$seen_file" ]]; then
+    while IFS= read -r item; do
+      [[ -n "$item" ]] || continue
+      kb=$(kb_of "$item")
+      new_count=$((new_count + 1))
+      strays+=("$(printf '%10s  new: %s' "$(human "${kb:-0}")" "${item/#$HOME/~}")")
+    done < <(home_items | comm -13 "$seen_file" -)
+  fi
+  for item in "$HOME"/.agents/*; do
+    case "${item##*/}" in claude | codex | gemini | scratch | skills | '*') continue ;; esac
+    kb=$(kb_of "$item")
+    if ((${kb:-0} >= 1048576)); then
+      strays+=("$(printf '%10s  big: %s' "$(human "$kb")" "${item/#$HOME/~}")")
+    elif stale "$item"; then
+      strays+=("$(printf '%10s  unused for %s days: %s' "$(human "${kb:-0}")" "$days" "${item/#$HOME/~}")")
+    fi
+  done
+  return 0
+}
+
+# Only the weekly run moves the inventory forward, so a report by hand does not
+# hide what is new.
+remember_items() {
+  mkdir -p "$(dirname "$seen_file")"
+  home_items >"$seen_file.new" && mv -f "$seen_file.new" "$seen_file"
+}
+
 print_report() {
   mkdir -p "$log_dir"
   {
@@ -239,6 +284,11 @@ print_report() {
     fi
     if ((${#lines[@]})); then printf '%s\n' "${lines[@]}"; fi
     printf '\nTotal: %s (plus Docker)\n' "$(human "$total_kb")"
+    if ((${#strays[@]})); then
+      printf '\nOutside the sandbox, for you to judge (nothing removed):\n'
+      printf '%s\n' "${strays[@]}"
+      printf '\n'
+    fi
     df -h /System/Volumes/Data | awk 'NR == 2 { printf "Disk: %s free of %s (%s used)\n", $4, $2, $5 }'
   } | tee "$report_file"
 }
@@ -250,24 +300,30 @@ notify() {
 case "${1:-report}" in
   report)
     sweep_all
+    find_strays
     print_report
     ;;
   apply)
     mode=apply
     sweep_all
+    find_strays
     print_report
     ;;
   run)
     if [[ -f "$auto_file" ]]; then
       mode=apply
       sweep_all
+      find_strays
       print_report >/dev/null
       notify "$(human "$total_kb") libérés (rapport : ~/Library/Logs/mac-cleanup)"
     else
       sweep_all
+      find_strays
       print_report >/dev/null
       notify "$(human "$total_kb") à libérer : voir ~/Library/Logs/mac-cleanup/last-report.txt"
     fi
+    ((new_count == 0)) || notify "$new_count nouveauté(s) hors du bac à sable : voir le rapport"
+    remember_items
     ;;
   auto)
     case "${2:-}" in
