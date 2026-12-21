@@ -10,17 +10,16 @@ wires it into each tool). Change it there, never in a tool's own copy.
   Never create, `git init` or clone a repository there unless the user asked
   for that exact repository.
 - Throwaway work (experiments, test clones, downloads, files only this task
-  needs) goes in the temporary folder your tool gives you, or `$TMPDIR`; on
-  `mac-old`, `~/.agents/scratch/<short-name>/` works too (deleted after 7 days
-  without use). Keep nothing there that must last.
+  needs) goes in the temporary folder your tool gives you, or `$TMPDIR`. Keep
+  nothing there that must last.
 - Do not write into the home folder itself, the Desktop, Documents or
   Downloads unless the user asked for it.
 - Leave agent state where each tool puts it (`~/.claude`, `~/.codex`) and do
-  not create new caches, dot-folders or folders in `~/.agents`. What a task must
-  keep goes in the project (its git-ignored `artifacts/`). A big tool a project
-  needs for good (an SDK, a virtual machine) is the one exception: tell Florion
-  its size first. The weekly clean-up reports to him whatever appears in `~`,
-  `~/code` and `~/.agents`.
+  not create new caches or dot-folders. Never use `~/.agents`: Florion dropped
+  that folder (2026-12-21). What a task must keep goes in the project (its
+  git-ignored `artifacts/`). A big tool a project needs for good (an SDK, a
+  virtual machine) goes in `~/.local/share/<project>/`: tell Florion its size
+  first. The weekly clean-up reports to him whatever appears in `~` and `~/code`.
 - Work inside your tool's sandbox. Leave it only for what cannot run inside
   (Xcode builds, simulators, USB devices, `git push`), never to put files
   somewhere else.
