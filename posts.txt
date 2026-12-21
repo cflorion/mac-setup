@@ -4,7 +4,7 @@
 #
 # builds: the Mac that takes GitHub builds first; the other home Mac only takes
 # them when that one is busy or off (runners/runner-pool.sh).
-builds            old
+builds            gloss
 # KissMail's Linux publication: its state (feeds, build numbers) lives in this
 # Mac's "KissMail Builds" folder, so copy that first when moving it, then run
 # make runners on both Macs.
