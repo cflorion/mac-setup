@@ -32,6 +32,14 @@ CLONES=(
   "popina/pragma-pos-flutter"
 )
 
+# Big tools a project needs on the Mac that holds a post ("-": every Mac):
+# post | folder in ~/code | what exists once installed (from ~) | installer,
+# run in the folder when that path is missing. Sizes are told in the comment.
+TOOLS=(
+  # Android SDK, Java and the two emulators (~13 GB) that publish KissMail's APK.
+  "publishing|kissmail|.local/share/kissmail/android/sdk/emulator|bash mail/android/install-tools.sh"
+)
+
 # Background jobs: post in posts.txt | folder in ~/code | LaunchAgent label |
 # installer | uninstaller (both run in the folder; - just removes the LaunchAgent).
 JOBS=(
@@ -61,6 +69,35 @@ fi
 # Secrets that live inside a project folder (keys in boox-linux/artifacts…)
 # could only be restored once the project was cloned.
 bash "$repo/secrets/vault.sh" pull >/dev/null 2>&1 || true
+
+# The Flutter each Flutter project pins (.fvmrc), ~1.5 GB a version, in ~/fvm.
+if command -v fvm >/dev/null; then
+  for rc in "$code"/*/.fvmrc; do
+    [[ -f "$rc" ]] || continue
+    version=$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["flutter"])' "$rc" 2>/dev/null) || continue
+    [[ -d "$HOME/fvm/versions/$version" ]] && continue
+    echo "  $(basename "$(dirname "$rc")"): installing Flutter $version"
+    fvm install "$version" >>"$HOME/Library/Logs/mac-setup-projects.log" 2>&1 ||
+      manual "Flutter $version did not install" "See ~/Library/Logs/mac-setup-projects.log, then run: make projects"
+  done
+fi
+
+for tool in "${TOOLS[@]}"; do
+  IFS='|' read -r post dir done_path cmd <<<"$tool"
+  [[ "$post" == - ]] || "$repo/posts.sh" holds "$post" || continue
+  [[ -d "$code/$dir" && ! -e "$HOME/$done_path" ]] || continue
+  echo "  $dir: installing its tools ($cmd)"
+  # In the terminal, not the log: an installer may show licences to accept.
+  if ! ( cd "$code/$dir" && eval "$cmd" ); then
+    manual "The tools of $dir did not install" "Run in ~/code/$dir: $cmd"
+  fi
+done
+
+# OrbStack runs the Linux builds and the containers: it must come back after a restart.
+if command -v orb >/dev/null && [[ "$(orb config get app.start_at_login 2>/dev/null)" != true ]]; then
+  orb config set app.start_at_login true >/dev/null 2>&1 ||
+    manual "Open OrbStack once, then run: make projects (it starts OrbStack at login)"
+fi
 
 for job in "${JOBS[@]}"; do
   IFS='|' read -r post dir label cmd undo <<<"$job"
