@@ -26,7 +26,7 @@ TRACKERS_MAC := gloss
 # crash dialogs there and is removed elsewhere.
 SIM_CRASH_DISMISS_MACS := old retro
 
-.PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
+.PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
@@ -58,6 +58,7 @@ drift:
 # Secrets vault (secrets/vault.sh, private repo cflorion/mac-secrets, age):
 # secrets restores what this Mac's role needs, secrets-push sends this Mac's
 # secrets, secrets-identities adds the keychain's code-signing identities,
+# secrets-signing lets builds use them on this Mac (asks its password),
 # secrets-key puts the vault key in Apple Passwords (once, by hand).
 secrets:
 	@echo "==> Restoring secrets from the vault..."
@@ -68,6 +69,10 @@ secrets-push:
 
 secrets-identities:
 	@bash ./secrets/vault.sh identities
+
+# Once per Mac: builds may use the signing keys without a window each time.
+secrets-signing:
+	@bash ./secrets/vault.sh signing
 
 secrets-key:
 	@bash ./secrets/vault-key.sh

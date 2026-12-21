@@ -12,6 +12,9 @@
 #   vault.sh identities    also put the keychain's code-signing identities in the
 #                          vault (macOS may ask to allow access to each key)
 #
+#   vault.sh signing       let Apple's tools use those identities without a
+#                          window each time (asks the session password)
+#
 # Which files: the generic list and the ~/code scan of secrets-export.sh,
 # plus paths.txt in the vault (one path relative to ~ per line; it replaces the
 # local ~/.config/mac-setup/secrets-extra.txt, so the list travels too).
@@ -124,6 +127,22 @@ cmd_push() {
 
 can_sign() { security find-identity -v -p codesigning 2>/dev/null | grep '"' >/dev/null; }
 
+# macOS shows a password window each time a build uses an imported key, until
+# Apple's own tools are allowed to. Only the session password can allow them, so
+# this needs a person at the terminal. Then a throwaway program is signed.
+allow_signing() {
+  [[ -t 0 ]] || return 1
+  echo "  Type this Mac's session password, so that builds can use the signing keys:"
+  security set-key-partition-list -S apple-tool:,apple:,codesign: -s "$HOME/Library/Keychains/login.keychain-db" >/dev/null || return 1
+  local dir ok=1
+  dir="$(mktemp -d)"
+  cp /usr/bin/true "$dir/try"
+  codesign --force --sign "Apple Distribution" "$dir/try" 2>/dev/null && codesign --verify "$dir/try" && ok=0
+  /bin/rm -rf "$dir"
+  if (( ok == 0 )); then echo "  Signing works"; else echo "  ✗ Signing does not work yet"; fi
+  return "$ok"
+}
+
 cmd_pull() {
   need_vault
   if [[ ! -s "$key" ]]; then
@@ -168,6 +187,7 @@ cmd_pull() {
     pass="$(age -d -i "$key" "$vault/keychain/passphrase.age")"
     security import "$p12" -k "$HOME/Library/Keychains/login.keychain-db" -P "$pass" -T /usr/bin/codesign -T /usr/bin/security >/dev/null &&
       echo "  Code-signing identities imported into the login keychain"
+    allow_signing || manual "Let Apple's tools use the signing keys: make secrets-signing"
     /bin/rm -rf "$(dirname "$p12")"
   fi
   echo "  Secrets restored: $n file(s)$( (( kept )) && echo ", $kept kept as they were")"
@@ -211,5 +231,6 @@ case "${1:-}" in
   pull) cmd_pull ;;
   status) cmd_status ;;
   identities) cmd_identities ;;
-  *) echo "usage: $0 push|pull|status|identities" >&2; exit 2 ;;
+  signing) allow_signing ;;
+  *) echo "usage: $0 push|pull|status|identities|signing" >&2; exit 2 ;;
 esac
