@@ -26,6 +26,7 @@ brew "lld@22"
 # --- Mobile (Flutter, Android, iOS) ---
 brew "fvm"
 brew "cocoapods"
+brew "gnupg" # signs the Linux package feeds (KissMail, PaperVibeOS)
 brew "openjdk@17"
 brew "xcodegen"
 brew "apktool"
