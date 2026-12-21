@@ -211,7 +211,7 @@ skhd: link
 	@/bin/rm -f "$(HOME)/Library/LaunchAgents/com.user.flashspace.plist"
 	@osascript -e 'tell application "FlashSpace" to quit' >/dev/null 2>&1 || true
 	@skhd --restart-service 2>/dev/null || skhd --start-service
-	@sleep 2; if tail -1 /tmp/skhd_$$USER.err.log 2>/dev/null | grep -q "accessibility access"; then \
+	@sleep 2; if ! pgrep -xq skhd; then \
 	  ./manual-step.sh "Hyper shortcuts do nothing: System Settings > Privacy & Security > Accessibility > + > $$(readlink -f "$$(command -v skhd)"), then: make skhd"; fi
 
 
