@@ -38,6 +38,8 @@ CLONES=(
 TOOLS=(
   # Android SDK, Java and the two emulators (~13 GB) that publish KissMail's APK.
   "publishing|kissmail|.local/share/kissmail/android/sdk/emulator|bash mail/android/install-tools.sh"
+  # The macOS VM of KissMail's Mac journeys (~80-100 GB, about an hour to download).
+  "mac-journeys|kissmail|.local/share/kissmail/mac-journeys/tart/vms/kissmail-journeys|bash mail/apple/mac-journeys-vm.sh setup"
 )
 
 # Background jobs: post in posts.txt | folder in ~/code | LaunchAgent label |
