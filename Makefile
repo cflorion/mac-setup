@@ -210,7 +210,9 @@ skhd: link
 	@launchctl bootout gui/$$(id -u)/com.user.flashspace 2>/dev/null || true
 	@/bin/rm -f "$(HOME)/Library/LaunchAgents/com.user.flashspace.plist"
 	@osascript -e 'tell application "FlashSpace" to quit' >/dev/null 2>&1 || true
-	@skhd --restart-service 2>/dev/null || skhd --start-service
+	@# skhd copies the PATH of the shell that installs its service; app-fullscreen lives in ~/.local/bin.
+	@skhd --stop-service 2>/dev/null; skhd --uninstall-service 2>/dev/null; \
+	  PATH="$(HOME)/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" skhd --install-service && skhd --start-service
 	@sleep 2; if ! pgrep -xq skhd; then \
 	  ./manual-step.sh "Hyper shortcuts do nothing: System Settings > Privacy & Security > Accessibility > + > $$(readlink -f "$$(command -v skhd)"), then: make skhd"; fi
 
