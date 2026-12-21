@@ -139,6 +139,10 @@ cmd_pull() {
       local proj="${rel#code/}"; proj="${proj%%/*}"
       [[ -e "$HOME/code/$proj/.git" ]] || continue
     fi
+    # The install puts an example there first (runner-pool.sh): the vault's wins.
+    if [[ "$rel" == */runners.conf ]] && cmp -s "$out" "$repo/runners/runners.conf.example"; then
+      /bin/rm -f "$out"
+    fi
     if [[ -e "$out" ]]; then
       [[ "$(sha "$out")" == "$s" ]] && continue
       kept=$((kept + 1))
