@@ -36,6 +36,11 @@ if [[ "${1:-}" == --check ]]; then
   else
     echo "  App Store apps: all there"
   fi
+  # Builds fail until Xcode was opened once (licence, components).
+  xcode=/Applications/Xcode.app/Contents/Developer
+  if [[ -d "$xcode" ]] && ! DEVELOPER_DIR="$xcode" xcodebuild -checkFirstLaunchStatus >/dev/null 2>&1; then
+    "$(dirname "$0")/manual-step.sh" "Open Xcode once: accept the licence and install the iOS component"
+  fi
   exit 0
 fi
 
