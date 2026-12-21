@@ -74,7 +74,9 @@ MAC_SETUP_MANUAL_STEPS="$(mktemp)"
 export MAC_SETUP_MANUAL_STEPS
 make install || true
 
-./manual-step.sh "Restore secrets: AirDrop the mac-secrets DMG here, then run: cd ~/code/mac-setup && make secrets-import" \
+./manual-step.sh "Sign in to GitHub: gh auth login" \
+  "Vault key: in Passwords, copy the note of \"mac-secrets age key\", then run: pbpaste > ~/.config/mac-setup/age-key.txt && chmod 600 ~/.config/mac-setup/age-key.txt" \
+  "Then fetch projects, agent memory and secrets: cd ~/code/mac-setup && make sync" \
   "Log out and back in: some settings only apply then"
 echo ""
 echo "==> Done."
