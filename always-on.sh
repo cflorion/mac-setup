@@ -3,10 +3,12 @@
 # always-on.sh - Keep the home Macs reachable after a restart, before anyone
 # logs in, so they can be restarted from afar (Screens, VNC, SSH).
 #
-# Both home Macs, the M1 Max (old, later retro) and gloss:
+# Every Mac:
 #   - Tailscale runs as the command-line tailscaled system daemon (formula
 #     `tailscale`, see the Brewfile) instead of the app, which only starts
 #     after login. The app is removed.
+#
+# Both home Macs, the M1 Max (old, later retro) and gloss:
 #   - The Mac starts again by itself after a power cut.
 #   - The Mac never sleeps (sleep 0, disksleep 0; gloss: only on its charger).
 #
@@ -21,8 +23,7 @@
 #     only with FileVault off).
 #
 # On gloss and mat FileVault, the screen lock and the login password stay on
-# (Florion, 2026-12-21); it only reminds when FileVault is off. mat gets nothing
-# else. Since macOS 26 a Mac with
+# (Florion, 2026-12-21); it only reminds when FileVault is off. Since macOS 26 a Mac with
 # Remote Login on can be unlocked over SSH after a restart, with the account's
 # password only (man apple_ssh_and_filevault). Tailscale is not up yet at that
 # point, so go through the M1 Max: ssh iongloss@mac-gloss.local from there.
@@ -42,8 +43,8 @@ if [[ "$locked" == yes ]] && fdesetup status | grep -q "FileVault is Off"; then
   "$here/manual-step.sh" "FileVault is off on this Mac: System Settings > Privacy & Security > FileVault > Turn On" \
     "and keep the recovery key in the Passwords app"
 fi
-if [[ "$locked" == yes && "$name" != gloss ]]; then
-  echo "   Not a home Mac (${name:-no name}): nothing else to do"
+if [[ -z "$name" ]]; then
+  "$here/manual-step.sh" "Name this Mac: make name NAME=retro|gloss|mat, then: make always-on"
   exit 0
 fi
 
@@ -82,6 +83,11 @@ else
   sudo tailscale up --reset --hostname="mac-$name" --operator="$USER" --accept-routes --timeout=5m ||
     "$here/manual-step.sh" "Tailscale: sudo tailscale up --reset --hostname=mac-$name --operator=$USER --accept-routes" \
       "then delete the former entry of this Mac in https://login.tailscale.com/admin/machines"
+fi
+
+if [[ "$name" == mat ]]; then
+  echo "   Not a home Mac: its sleep and power settings stay as they are"
+  exit 0
 fi
 
 if [[ "$locked" == no ]]; then

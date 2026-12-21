@@ -1,6 +1,3 @@
-# This Mac's name (old, retro, gloss, mat), written by `make name`.
-MAC_NAME = (File.read(File.expand_path("~/.config/mac-setup/name")).strip rescue "")
-
 # Homebrew 6 refuses items of third-party taps until trusted: trust only the item used.
 tap "asmvik/formulae", trusted: { formula: "skhd" }
 tap "punarinta/msga", trusted: { cask: "msga" }
@@ -133,10 +130,9 @@ cask "homerow"
 cask "sf-symbols"
 cask "stats"
 cask "protonvpn"
-# The home Macs run the command-line tailscaled as a system daemon, which
-# starts before anyone logs in (always-on.sh); the app only starts after login.
-cask "tailscale-app" unless %w[old retro gloss].include?(MAC_NAME)
-brew "tailscale" if %w[old retro gloss].include?(MAC_NAME)
+# The command line on every Mac, never the app (Florion, 2026-12-21): tailscaled
+# runs as a system daemon, which starts before anyone logs in (always-on.sh).
+brew "tailscale"
 
 # --- Fonts ---
 cask "font-jetbrains-mono-nerd-font"

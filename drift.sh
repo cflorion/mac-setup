@@ -23,10 +23,7 @@ echo "── In the Brewfile, not installed here"
 formulae="$(brew list --formula -1)"
 casks="$(brew list --cask -1)"
 missing=0
-# Tailscale is the command line on the home Macs, the app on the others (Brewfile).
-case "$(./machine-name.sh get)" in old | retro | gloss) other=tailscale-app ;; *) other=tailscale ;; esac
 while read -r kind name; do
-  [[ "$name" == "$other" ]] && continue
   short="${name##*/}"
   if [[ "$kind" == brew ]]; then list="$formulae"; else list="$casks"; fi
   grep -qxF "$short" <<<"$list" && continue

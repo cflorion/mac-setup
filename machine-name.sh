@@ -59,8 +59,8 @@ apply() {
 # console no longer follows the OS: set it explicitly. Offline or signed out,
 # it is left for the next make install.
 tailscale_name() {
-  local cli=/Applications/Tailscale.app/Contents/MacOS/Tailscale
-  [[ -x "$cli" ]] || cli=$(command -v tailscale || true)
+  local cli
+  cli=$(command -v tailscale || true)
   [[ -n "$cli" ]] || return 0
   if "$cli" set --hostname="$1" >/dev/null 2>&1; then
     echo "   Tailscale: $1"
