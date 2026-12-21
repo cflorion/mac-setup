@@ -12,8 +12,9 @@ ROLE_FILE := $(HOME)/.config/mac-setup/role
 ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 
 # Steps of `make install`, run in order by run-steps.sh, which keeps going when
-# one fails and lists the failures at the end. mas comes last: it needs a manual
-# App Store sign-in and downloads Xcode (several GB).
+# one fails and lists the failures at the end. The App Store
+# apps are only checked, last: make mas needs a manual sign-in and downloads
+# Xcode (several GB).
 INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects agents skhd macos raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
 UPDATE_STEPS := retired brew node link secrets projects agents skhd macos ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
 
@@ -25,7 +26,7 @@ TRACKERS_MAC := gloss
 # crash dialogs there and is removed elsewhere.
 SIM_CRASH_DISMISS_MACS := old retro
 
-.PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-key name machine-name always-on role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
+.PHONY: all install update sync drift leave projects secrets secrets-push secrets-identities secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
 
@@ -34,7 +35,7 @@ all: install
 # Full setup for a new machine (asks for the sudo password once)
 install:
 	@echo "==> Installing $$(./machine-name.sh get | sed 's/^/mac-/;s/$$/, /')a $(ROLE) Mac"
-	@./run-steps.sh --sudo "Setup" $(INSTALL_STEPS) mas
+	@./run-steps.sh --sudo "Setup" $(INSTALL_STEPS) mas-check
 
 # Fast update for daily use
 update:
@@ -149,6 +150,10 @@ npm-global:
 mas:
 	@echo "==> Installing App Store apps..."
 	@bash ./apps-mas.sh
+
+# Only names the missing ones (last step of make install, see apps-mas.sh)
+mas-check:
+	@bash ./apps-mas.sh --check
 
 macos:
 	@echo "==> Applying macOS defaults..."

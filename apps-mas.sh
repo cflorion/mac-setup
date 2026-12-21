@@ -5,6 +5,13 @@
 # a failed install does not stop the others, and Xcode (several GB) comes last.
 # mas 7 asks for the sudo password itself, so run it from a terminal.
 #
+#   apps-mas.sh           install what is missing (make mas)
+#   apps-mas.sh --check   only say what is missing: the last step of make install,
+#                         because on a new Mac the App Store asked for the
+#                         password again and again and the install never ended
+#                         (mac-gloss, 2026-12-21). Reported cure: Free Downloads
+#                         set to Never Require (mas issue 1253), not tried here yet.
+#
 set -euo pipefail
 
 APPS=(
@@ -15,6 +22,23 @@ APPS=(
 )
 
 installed="$(mas list 2>/dev/null | awk '{print $1}')"
+
+if [[ "${1:-}" == --check ]]; then
+  missing=()
+  for entry in "${APPS[@]}"; do
+    # mas list relies on Spotlight, which is not ready on a new Mac.
+    grep -qxF "${entry%% *}" <<<"$installed" || [[ -d "/Applications/${entry#* }.app" ]] || missing+=("${entry#* }")
+  done
+  if (( ${#missing[@]} )); then
+    list="$(printf '%s, ' "${missing[@]}")"
+    "$(dirname "$0")/manual-step.sh" "App Store apps missing: ${list%, }. Sign in to the App Store, set System Settings > your name > Media & Purchases > Free Downloads to Never Require, then run: cd ~/code/mac-setup && make mas" \
+      "If the App Store keeps asking for the password: Cancel, Control-C, and get them in the App Store app"
+  else
+    echo "  App Store apps: all there"
+  fi
+  exit 0
+fi
+
 failed=()
 for entry in "${APPS[@]}"; do
   id="${entry%% *}"
