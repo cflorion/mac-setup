@@ -9,6 +9,8 @@ builds            old
 # Mac's "KissMail Builds" folder, so copy that first when moving it, then run
 # make runners on both Macs.
 publishing        old
+# KissMail's Mac journeys: their virtual machine (98 GB) is on this Mac's disk.
+mac-journeys      old
 # Payment terminals, plugged in over USB: move the cables with the job.
 tpe               old
 # BOOX tablets, plugged in over USB too.
