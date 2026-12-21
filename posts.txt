@@ -10,7 +10,7 @@ builds            gloss
 # Mac's whole "KissMail Builds/site" online, so a Mac without the full folder
 # would erase the older downloads and the tablets' feeds. Copy the folder first,
 # move the Android runner with it, then run make runners on both Macs.
-publishing        old
+publishing        gloss
 # KissMail's Mac journeys: their virtual machine (98 GB) is on this Mac's disk.
 mac-journeys      old
 # Payment terminals, plugged in over USB: move the cables with the job.
