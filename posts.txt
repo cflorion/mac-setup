@@ -14,7 +14,7 @@ publishing        gloss
 # KissMail's Mac journeys: their virtual machine (98 GB) is on this Mac's disk.
 mac-journeys      old
 # Payment terminals, plugged in over USB: move the cables with the job.
-tpe               old
+tpe               gloss
 # BOOX tablets, plugged in over USB too.
 boox              gloss
 # ioniontv's GitHub Actions service knows a single Mac: two would delete each
