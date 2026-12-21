@@ -229,6 +229,8 @@ skip_home=' Applications Desktop Documents Downloads Library Movies Music Pictur
 for item in "$HOME"/*; do
   name="$(basename "$item")"
   [[ "$skip_home" == *" $name "* ]] && continue
+  # A link into iCloud Drive (BOOX-backups): the files are already there.
+  [[ -L "$item" && "$(readlink "$item")" == "$HOME/Library/Mobile Documents/"* ]] && { ok "~/$name est dans iCloud"; continue; }
   # Entirely in the secrets vault (SamsungCertificate…): nothing is lost.
   if [[ -d "$item" && -s "$HOME/code/mac-secrets/index.tsv" ]]; then
     all_in=1
