@@ -16,10 +16,12 @@ wires it into each tool). Change it there, never in a tool's own copy.
   Downloads unless the user asked for it.
 - Leave agent state where each tool puts it (`~/.claude`, `~/.codex`) and do
   not create new caches or dot-folders. Never use `~/.agents`: Florion dropped
-  that folder (2026-12-21). What a task must keep goes in the project (its
-  git-ignored `artifacts/`). A big tool a project needs for good (an SDK, a
-  virtual machine) goes in `~/.local/share/<project>/`: tell Florion its size
-  first. The weekly clean-up reports to him whatever appears in `~` and `~/code`.
+  that folder (2026-12-21). Codex may read its own personal skills in
+  `~/.agents/skills`, but put a skill in the project's repository instead. What
+  a task must keep goes in the project (its git-ignored `artifacts/`). A big
+  tool a project needs for good (an SDK, a virtual machine) goes in
+  `~/.local/share/<project>/`: tell Florion its size first. The weekly clean-up
+  reports to him whatever appears in `~` and `~/code`.
 - Work inside your tool's sandbox. Leave it only for what cannot run inside
   (Xcode builds, simulators, USB devices, `git push`), never to put files
   somewhere else.
