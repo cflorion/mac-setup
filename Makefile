@@ -223,6 +223,9 @@ link:
 		/bin/rm -f $(HOME)/.gitconfig; \
 		printf '[include]\n\tpath = %s/.gitconfig\n' "$(DOTFILES_DIR)" > $(HOME)/.gitconfig; \
 		echo "  Created $(HOME)/.gitconfig (includes $(DOTFILES_DIR)/.gitconfig)"; \
+	elif ! grep -qF "$(DOTFILES_DIR)/.gitconfig" $(HOME)/.gitconfig; then \
+		git config --file $(HOME)/.gitconfig --add include.path "$(DOTFILES_DIR)/.gitconfig"; \
+		echo "  Included $(DOTFILES_DIR)/.gitconfig in $(HOME)/.gitconfig"; \
 	fi
 	@# Link starship.toml to ~/.config/starship.toml (special case: file, not directory)
 	@ln -sfnv $(DOTFILES_DIR)/starship.toml $(CONFIG_DIR)/starship.toml

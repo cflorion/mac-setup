@@ -14,6 +14,7 @@ REPO_URL="https://github.com/cflorion/mac-setup.git"
 REPO_DIR="$HOME/code/mac-setup"
 ROLE_FILE="$HOME/.config/mac-setup/role"
 NAME_FILE="$HOME/.config/mac-setup/name"
+KEY_FILE="$HOME/.config/mac-setup/age-key.txt"
 
 echo "==> Checking sudo access"
 sudo -v
@@ -69,6 +70,32 @@ fi
 
 cd "$REPO_DIR"
 
+# GitHub and the vault key come first, so that this one run also brings the
+# projects, the secrets and the agent memory (on mac-gloss, 2026-12-21, they came
+# last, and the list of manual steps was long and confusing). Both can be
+# skipped: the steps left are then listed at the end.
+github() { gh auth status -h github.com >/dev/null 2>&1; }
+has_key() { grep -q '^AGE-SECRET-KEY-' "$KEY_FILE" 2>/dev/null; }
+
+if [[ -t 0 ]] && ! github; then
+  echo "==> Signing in to GitHub (a code to paste in the page that opens)"
+  command -v gh >/dev/null 2>&1 || brew install --quiet gh
+  gh auth login -h github.com -p https -w -s admin:org || true
+fi
+if [[ -t 0 ]] && ! has_key; then
+  echo "==> The key of the secrets vault"
+  while ! has_key; do
+    read -r -p "   Copy the content of \"mac-secrets age key\", then press Return (or type skip): " answer
+    [[ "$answer" == skip ]] && break
+    if pbpaste | grep -q '^AGE-SECRET-KEY-'; then
+      (umask 077 && pbpaste > "$KEY_FILE")
+      echo "   Saved"
+    else
+      echo "   This is not the key: nothing saved"
+    fi
+  done
+fi
+
 echo "==> Running full install via Makefile"
 # Keep going after a failed step: run-steps.sh lists failures at the end.
 # One list of manual steps for the whole bootstrap, shown last (manual-step.sh).
@@ -76,10 +103,14 @@ MAC_SETUP_MANUAL_STEPS="$(mktemp)"
 export MAC_SETUP_MANUAL_STEPS
 make install || true
 
-./manual-step.sh "Sign in to GitHub: gh auth login" \
-  "Vault key: in Passwords, copy the note of \"mac-secrets age key\", then run: pbpaste > ~/.config/mac-setup/age-key.txt && chmod 600 ~/.config/mac-setup/age-key.txt" \
-  "Then fetch projects, agent memory and secrets: cd ~/code/mac-setup && make sync" \
-  "Log out and back in: some settings only apply then"
+if ! github || ! has_key; then
+  steps=()
+  github || steps+=("gh auth login -h github.com -p https -w -s admin:org")
+  has_key || steps+=("Copy the content of \"mac-secrets age key\", then: pbpaste > ~/.config/mac-setup/age-key.txt && chmod 600 ~/.config/mac-setup/age-key.txt")
+  ./manual-step.sh "DO THIS FIRST, it brings the projects, the secrets and the agent memory:" \
+    "${steps[@]}" "cd ~/code/mac-setup && make sync"
+fi
+./manual-step.sh "Last, log out and back in: some settings only apply then"
 # The home Macs reach each other over ssh; the key comes from the vault.
 if [[ "$name" != mat ]]; then
   ./manual-step.sh "So the other home Mac can reach this one: System Settings > General > Sharing > Remote Login, then: ssh-keygen -y -f ~/.ssh/id_ed25519 >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
