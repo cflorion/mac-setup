@@ -83,10 +83,15 @@ set_mode() {
   printf '%s\n' "$1" >"$mode_file"
 }
 
-# Groups from the config: "ID SCOPE SLOTS LABELS" per line, comments skipped.
+# Groups from the config: "ID SCOPE SLOTS LABELS [POST]" per line, comments
+# skipped. A group with a POST exists only on the Mac that holds it (posts.txt).
 groups() {
   [[ -f "$conf" ]] || return 0
-  awk '!/^[[:space:]]*(#|$)/ { print $1, $2, $3, ($4 == "" ? "-" : $4) }' "$conf"
+  awk -v me="$(cat "$name_file" 2>/dev/null || true)" '
+    /^[[:space:]]*(#|$)/ { next }
+    FILENAME != ARGV[2] { holder[$1] = $2; next }
+    $5 == "" || holder[$5] == me { print $1, $2, $3, ($4 == "" ? "-" : $4) }
+  ' "${POSTS_FILE:-$here/../posts.txt}" "$conf"
 }
 
 api_base() {
