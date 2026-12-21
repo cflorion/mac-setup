@@ -28,3 +28,4 @@ dotfiles/bin/bunx
 
 # The Claude engine writes its type definitions into each loaded mod.
 claude-mods/*/.claude-plugin/types/
+artifacts/
