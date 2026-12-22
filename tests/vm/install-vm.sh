@@ -22,8 +22,9 @@
 # the signing keys.
 #
 # Everything is under ~/.local/share/mac-setup/vm. The VM has no window, takes
-# 4 CPUs at low priority and stops after a run. macOS runs two virtual Macs at
-# most at a time: KissMail's journeys may be the other one.
+# 4 CPUs at low priority and is removed after a run that passed (KEEP=1 keeps
+# it): ~38 GB for the model, as much again during a run. macOS runs two virtual
+# Macs at most at a time: KissMail's journeys may be the other one.
 #
 set -euo pipefail
 export PATH="$PATH:/opt/homebrew/bin"
@@ -174,7 +175,11 @@ run() { # fresh|again [REF]
     say "the VM stays on to look inside: install-vm.sh ssh, then stop"
   else
     say "PASSED: $out/install.log"
-    [[ "${KEEP:-0}" == 1 ]] || halt "$vm"
+    if [[ "${KEEP:-0}" != 1 ]]; then
+      halt "$vm"
+      tart delete "$vm"
+      say "the VM is removed (KEEP=1 keeps it); the model stays for the next run"
+    fi
   fi
   return "$status"
 }
