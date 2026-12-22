@@ -82,6 +82,7 @@ after 2 minutes idle or as soon as a Screens session ends.
 | `make macos` | Apply all macOS settings |
 | `make macos-<module>` | Apply a single setting (see the list below) |
 | `make raycast` | Configure Raycast (frees Cmd+Space, imports the config) |
+| `make cleanshot` | CleanShot X: screenshots go straight to the clipboard, without an overlay |
 | `make skhd` | (Re)start skhd, the global shortcuts of `dotfiles/skhd/skhdrc` (Hyper+letter apps) |
 | `make trackers` | Open the private trackers once a day (Glossy only; removes the agent elsewhere) |
 | `make somneo-sleep-sync` | Mirror the iPhone Sleep wake time to a Philips Somneo (desktop only) |
