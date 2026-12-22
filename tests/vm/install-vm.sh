@@ -71,6 +71,13 @@ boot() { # VM
     if tart ip "$1" >/dev/null 2>&1 && nc -z -G 2 "$(tart ip "$1")" 22 >/dev/null 2>&1; then return 0; fi
     sleep 5
   done
+  # macOS answers this for every local address, VMs included, when the app this
+  # runs from may not use the local network.
+  local why
+  why=$(nc -zv -G 2 "$(tart ip "$1" 2>/dev/null)" 22 2>&1 || true)
+  if [[ "$why" == *"No route to host"* ]]; then
+    die "cannot reach $1: allow the app you run this from in System Settings > Privacy & Security > Local Network"
+  fi
   die "$1 did not answer within 5 minutes: $(tail -n 3 "$base/$1.log")"
 }
 halt() { if exists "$1" && running "$1"; then say "stopping $1"; tart stop "$1" --timeout 60 || true; fi; }
@@ -95,9 +102,15 @@ setup() {
   need_space 100
   take_lock
   local new="$model-new" askpass
-  if exists "$new"; then halt "$new"; tart delete "$new"; fi
-  say "downloading $image (~31 GB)"
-  nice -n 15 tart clone "$image" "$new"
+  # A clone only appears once complete: after a failure further down, go on from
+  # it rather than download it all again.
+  if exists "$new"; then
+    say "going on with the macOS already downloaded"
+    halt "$new"
+  else
+    say "downloading $image (~31 GB)"
+    nice -n 15 tart clone "$image" "$new"
+  fi
   # The model is a copy: the download itself is no longer needed.
   tart prune --entries=caches --older-than=0 || true
   tart set "$new" --cpu 4 --memory 8192 --disk-size 120
