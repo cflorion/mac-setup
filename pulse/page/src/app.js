@@ -689,7 +689,7 @@ function viewSources() {
   h += sec("Pas encore relié") + `<ul class="feed">
     ${line("Mails d'alerte d'ionionTV", "Lus à la main pour l'instant. La lecture automatique attend ton accord.")}
     ${line("État en direct des tâches des Macs", "Pulse connaît leur liste, pas encore ce qui tourne vraiment.")}
-    ${line("Tests par domaine", "Ce que chaque projet teste, et l'état de ces tests.")}
+    ${line("Tests par domaine", "Santé dit ce que vérifie chaque contrôle. Le détail par fonction de l'app reste à faire.")}
     </ul>`;
   return h;
 }
