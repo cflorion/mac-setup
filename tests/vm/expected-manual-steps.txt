@@ -9,6 +9,7 @@
 ^App Store apps missing
 ^Hyper shortcuts do nothing
 ^Safari: open new windows
+^msga is not notarized
 
 # Only because nobody signs in or clicks in the VM
 ^Tailscale: 

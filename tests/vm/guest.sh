@@ -58,6 +58,8 @@ check "make install: no failed step ($(failures "$t/bootstrap.log"))" test -z "$
 check "make install ran" grep -q "Setup complete!" "$t/bootstrap.log"
 check "make sync: no failed step ($(failures "$t/sync.log"))" test "$sync" -eq 0
 check "everything in the Brewfile is installed" brew bundle check --no-upgrade --file "$repo/Brewfile"
+check "Open PDF Studio is installed" test -d "/Applications/Open PDF Studio.app/Contents/MacOS"
+check "the wallpaper is ours" grep -q "code/mac-setup/wallpapers/" "$HOME/Library/Application Support/com.apple.wallpaper/Store/Index.plist"
 check "the Mac is called mac-$name" same <(scutil --get ComputerName) "mac-$name"
 check ".zshrc is linked" test "$(readlink "$HOME/.zshrc")" = "$repo/dotfiles/.zshrc"
 check "a new shell opens without an error" test -z "$(zsh -lic true 2>&1 >/dev/null </dev/null)"
