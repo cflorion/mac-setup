@@ -191,7 +191,25 @@ const openTodos = (pid) =>
 const openIncidents = (pid) => of(pid, "incident").filter((i) => i.state === "open");
 const jobsOf = (pid) => S.jobs.filter((j) => j.project === pid);
 const jobName = (j) => (j.source === "github" ? `Vérification « ${j.name} »` : j.name);
-const isRunning = (w) => w.state === "running" && Date.now() - Date.parse(w.startedAt) < 864e5;
+/* What an agent is doing now (`work`). A fiche stays while its agent gives signs of life: grey after half an hour
+   of silence, gone after six, or as soon as you remove it. It comes back if the agent writes again. */
+const QUIET_MIN = 30;
+const lastSign = (w) => Date.parse(w.updatedAt || w.startedAt) || 0;
+const dropped = (w) => !!w.dismissedAt && Date.parse(w.dismissedAt) >= lastSign(w);
+const isRunning = (w) => w.state === "running" && !dropped(w) && Date.now() - lastSign(w) < 6 * 36e5;
+const isWaiting = (w) => w.state === "waiting" && !dropped(w);
+const isQuiet = (w) => Date.now() - lastSign(w) > QUIET_MIN * 6e4;
+const runningNow = (pid) => S.work.filter((w) => isRunning(w) && (!pid || w.project === pid)).sort((a, b) => lastSign(b) - lastSign(a));
+const waitingNow = (pid) => S.work.filter((w) => isWaiting(w) && (!pid || w.project === pid)).sort((a, b) => lastSign(a) - lastSign(b));
+/* The agent's own list of steps, plain sentences, and the number of the one in progress, counted from 1. */
+function stepsOf(w) {
+  const list = (Array.isArray(w.steps) ? w.steps : [])
+    .map((x) => (typeof x === "string" ? x : x && (x.t || x.text || x.title)))
+    .filter((x) => typeof x === "string" && x.trim());
+  if (!list.length) return null;
+  return { list, n: Math.min(Math.max(Math.round(Number(w.step)) || 1, 1), list.length) };
+}
+const httpsLink = (url) => (typeof url === "string" && url.startsWith("https://") ? url : "");
 
 function seenAt(pid) {
   const s = S.seen["p-" + pid];
@@ -255,6 +273,34 @@ function card(t, unfolded) {
     <div class="opts">${opts.map((o, i) => `<button class="opt" type="button" data-act="answer" data-id="${esc(t.id)}" data-i="${i}">${esc(o)}</button>`).join("")}</div></article>`;
 }
 
+/* An agent that stopped to ask you something. Pulse cannot carry the answer: it goes in the agent's conversation. */
+function waitCard(w) {
+  const since = D(w.updatedAt || w.startedAt);
+  const sinceText = dayDiff(since) === 0 ? clock(since) : whenTime(since.toISOString()).replace(/^le /, "le ");
+  const link = httpsLink(w.link);
+  return `<article class="card wait"><div class="tag">${esc(projectName(w.project))} · Un agent t'attend</div><h3>${esc(w.waiting || w.title)}</h3>
+    ${w.waiting && w.title ? `<p class="ctx">${esc(w.title)}</p>` : ""}
+    <div class="muted small" style="margin-top:8px">Il attend depuis ${esc(sinceText)}. Réponds-lui dans sa conversation.</div>
+    <div class="acts">${link ? `<a class="linkbtn" href="${esc(link)}" target="_blank" rel="noopener">Ouvrir la conversation</a>` : ""}<button class="linkbtn" type="button" data-act="drop" data-id="${esc(w.id)}">Retirer de la liste</button></div></article>`;
+}
+/* One thing in progress: what, which step, and how long ago the agent last gave a sign of life. */
+function workLine(w, withProject) {
+  const st = stepsOf(w);
+  const quiet = isQuiet(w);
+  const silent = Math.round((Date.now() - lastSign(w)) / 6e4);
+  const sign = quiet ? `sans nouvelles depuis ${dur(silent)}` : w.updatedAt ? `actif ${ago(w.updatedAt)}` : `depuis ${clock(D(w.startedAt))}`;
+  const meta = [withProject ? projectName(w.project) : "", sign].filter(Boolean).join(" · ");
+  const link = httpsLink(w.link);
+  let steps = "";
+  if (st) {
+    const items = st.list.map((t, i) => `<li class="${i + 1 < st.n ? "done" : i + 1 === st.n ? "doing" : "todo"}"><span class="m">${i + 1 < st.n ? G.yes : ""}</span><span>${esc(t)}</span></li>`).join("");
+    steps = `<details class="prog" data-k="w-${esc(w.id)}"><summary><span>Étape ${st.n} sur ${st.list.length} · ${esc(st.list[st.n - 1])}</span>${CHEVDOWN}</summary><ol>${items}</ol>
+      <span class="meta">Commencé ${esc(whenTime(w.startedAt))}.${link ? ` <a href="${esc(link)}" target="_blank" rel="noopener">Ouvrir la conversation</a>` : ""}</span></details>`;
+  }
+  return `<li${quiet ? ' class="quiet"' : ""}><span class="mark">${G.run}</span><span><span class="title">${esc(w.title)}</span>${steps}<span class="meta">${esc(meta)}</span>
+    ${quiet ? `<button class="linkbtn" type="button" data-act="drop" data-id="${esc(w.id)}">Retirer de la liste</button>` : ""}</span></li>`;
+}
+
 function feedLine(i, since, full) {
   const fresh = isNew(i, since);
   const meta = [cap(when(i.at, i.approx)), i.kind === "deploy" ? "mise en ligne" : "", full && i.source ? i.source : ""].filter(Boolean).join(" · ");
@@ -298,7 +344,8 @@ function viewHome() {
   const now = new Date();
   const fresh = freshest();
   const todos = openTodos();
-  const open = todos.filter((t) => t.state === "open").length;
+  const waits = waitingNow();
+  const open = todos.filter((t) => t.state === "open").length + waits.length;
   /* Three updates a day, twelve hours apart at most: older than that, the update itself is what broke. */
   const stale = fresh && Date.now() - Date.parse(fresh) > 13.5 * 36e5;
   const upd = S.jobs.find((x) => x.id === "cloud-mise-a-jour-de-pulse");
@@ -306,14 +353,10 @@ function viewHome() {
     !fresh ? "" : stale ? ` · <a class="late" href="${upd ? "#job-" + esc(upd.id) : "#sources"}">${G.watch}plus mis à jour depuis ${esc(ago(fresh).replace(/^il y a\s/, ""))}</a>` : ` · mis à jour ${esc(ago(fresh))}`
   }</p>`;
   h += sec(`À toi${open ? " · " + open : ""}`, "you", todos.length > 3 ? ["#a-toi", "Tout voir"] : null);
-  h += todos.length ? todos.slice(0, 3).map((t) => card(t, false)).join("") : `<div class="calm">Rien n'attend ta décision.</div>`;
-  const running = S.work.filter(isRunning);
-  if (running.length) {
-    h += sec("En cours");
-    h += `<ul class="feed">${running
-      .map((w) => `<li><span class="mark">${G.run}</span><span><span class="title">${esc(w.title)}</span><span class="meta">${esc(projectName(w.project))} · depuis ${esc(clock(D(w.startedAt)))}</span></span></li>`)
-      .join("")}</ul>`;
-  }
+  h += waits.map(waitCard).join("");
+  h += todos.length ? todos.slice(0, 3).map((t) => card(t, false)).join("") : waits.length ? "" : `<div class="calm">Rien n'attend ta décision.</div>`;
+  const running = runningNow();
+  if (running.length) h += sec("En cours") + `<ul class="feed">${running.map((w) => workLine(w, true)).join("")}</ul>`;
   h += sec("Projets");
   h += `<ul class="rows">${projects()
     .map((p) => {
@@ -334,7 +377,8 @@ function viewHome() {
 
 function viewTodos() {
   const todos = openTodos();
-  return `<h1>À toi</h1>` + (todos.length ? `<div style="margin-top:18px">${todos.map((t) => card(t, true)).join("")}</div>` : `<div class="calm" style="margin-top:18px">Rien n'attend ta décision.</div>`);
+  const waits = waitingNow();
+  return `<h1>À toi</h1>` + (todos.length || waits.length ? `<div style="margin-top:18px">${waits.map(waitCard).join("")}${todos.map((t) => card(t, true)).join("")}</div>` : `<div class="calm" style="margin-top:18px">Rien n'attend ta décision.</div>`);
 }
 
 /* ----------------------------------------------------------------- project */
@@ -360,7 +404,10 @@ function pRoot(p) {
   let h = `<h1>${esc(p.name)}</h1>${p.about ? `<p class="about">${esc(p.about)}</p>` : ""}`;
   h += `<p class="lead state ${pu.level}">${G[pu.level]}<span>${esc(pu.text)}</span></p>`;
   const todos = openTodos(pid);
-  if (todos.length) h += sec("À toi", "you") + todos.map((t) => card(t, false)).join("");
+  const waits = waitingNow(pid);
+  if (todos.length || waits.length) h += sec("À toi", "you") + waits.map(waitCard).join("") + todos.map((t) => card(t, false)).join("");
+  const running = runningNow(pid);
+  if (running.length) h += sec("En cours") + `<ul class="feed">${running.map((w) => workLine(w, false)).join("")}</ul>`;
   const news = of(pid, "news", "deploy");
   h += sec("Nouveau", "", news.length > 3 ? [`#p-${pid}-nouveau`, `Tout voir (${news.length})`] : null);
   h += news.length ? `<ul class="feed">${news.slice(0, 3).map((i) => feedLine(i, since)).join("")}</ul>` : `<p class="muted">Rien de neuf pour l'instant.</p>`;
@@ -751,7 +798,7 @@ function viewSources() {
     </ul>`;
   if (upd) h += `<ul class="rows" style="margin-top:14px">${menuRow("#job-" + upd.id, "La mise à jour", esc(upd.schedule || ""))}</ul>`;
   h += sec("Écrit par tes agents et par toi") + `<ul class="feed">
-    ${line("Tes agents", "Ce qu'ils ont changé, décidé ou remis à plus tard, et ce qu'ils attendent de toi. Ils lisent aussi tes réponses. Actif pour tes agents Claude. Codex n'écrit pas encore.")}
+    ${line("Tes agents", "Où ils en sont, étape par étape, pendant qu'ils travaillent. Ce qu'ils ont changé, décidé ou remis à plus tard, et ce qu'ils attendent de toi. Ils lisent aussi tes réponses. Actif pour tes agents Claude. Codex n'écrit pas encore.")}
     ${line("Toi", "Tes réponses aux cartes « À toi » et tes idées.")}
     </ul>`;
   h += sec("Pas encore relié") + `<ul class="feed">
@@ -821,6 +868,7 @@ function chrome(r) {
 const UNIT = /(\d) (?=(?:h|min|s|%|jours?|fois|Go|Mo)(?![\wÀ-ÿ])|(?:janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc)\.?(?![\wÀ-ÿ]))/g;
 const tidy = (html) => html.replace(UNIT, "$1" + NB).replace(/(\d\u00a0h) (?=\d\d(?!\d))/g, "$1" + NB).replace(/ ([?!:;»])/g, NB + "$1").replace(/« /g, "«" + NB);
 
+let shown = null; // what the view holds: an unchanged page is not painted again (e-ink)
 let queued = false;
 function draw() {
   if (queued) return;
@@ -840,8 +888,11 @@ function render() {
   else if (!loaded.has("projects")) html = status === "slow" ? `<p class="skeleton">Les données mettent du temps à arriver…</p><p><button class="opt" type="button" data-act="retry">Réessayer</button></p>` : `<p class="skeleton">Pulse prend le pouls de tes projets…</p>`;
   else if (!S.projects.length) html = `<h1>Pulse</h1><p class="lead">Aucun projet pour l'instant.</p><p class="about">Les données arrivent à la première mise à jour.</p>`;
   else html = { home: viewHome, project: viewProject, job: viewJob, machines: viewMachines, "machines-taches": viewMacJobs, journal: viewJournal, sources: viewSources, "a-toi": viewTodos }[r.v](r);
-  view.innerHTML = tidy(html);
-  for (const d of view.querySelectorAll("details")) if (open.has(d.dataset.k)) d.open = true;
+  const next = tidy(html);
+  if (next !== shown) {
+    view.innerHTML = shown = next;
+    for (const d of view.querySelectorAll("details")) if (open.has(d.dataset.k)) d.open = true;
+  }
   chrome(r);
 }
 
@@ -925,6 +976,19 @@ async function undo(id) {
   render();
   await patch("items/" + id, { state: "open", answer: null, answeredAt: null });
 }
+/* Take a line out of "À toi" or "En cours". The agent's own fiche keeps its state; a newer sign of life brings it back. */
+async function drop(id) {
+  const w = S.work.find((x) => x.id === id);
+  if (!w) return;
+  const before = w.dismissedAt;
+  w.dismissedAt = new Date().toISOString();
+  render();
+  if (!(await patch("work/" + id, { dismissedAt: w.dismissedAt }))) {
+    w.dismissedAt = before;
+    render();
+    toast("Pas enregistré. Réessaie.");
+  }
+}
 function toast(text) {
   const el = $("#ideaSaved");
   el.hidden = false;
@@ -996,14 +1060,20 @@ const spoken = (t) =>
     .replace(/\s+([,.])/g, "$1")
     .replace(/([.?!])\.+/g, "$1")
     .trim();
+function workAloud(w, withProject) {
+  const st = stepsOf(w);
+  return `En cours${withProject ? " sur " + projectName(w.project) : ""} : ${w.title}${st ? `, étape ${st.n} sur ${st.list.length}` : ""}.`;
+}
 function summary(r) {
   const out = [];
   if (r.v === "project") {
     const p = project(r.pid);
     if (!p) return out;
     out.push(`${p.name}. ${pulse(p.id).text}.`);
+    for (const w of waitingNow(p.id)) out.push(`Un agent attend ta réponse : ${w.waiting || w.title}`);
     const todos = openTodos(p.id).filter((t) => t.state === "open");
     for (const t of todos) out.push(`À toi : ${t.title}`);
+    for (const w of runningNow(p.id).slice(0, 3)) out.push(workAloud(w, false));
     const news = of(p.id, "news", "deploy").slice(0, 3);
     if (news.length) out.push("Quoi de neuf. " + news.map((n) => `${cap(when(n.at))} : ${n.title}.`).join(" "));
     const soon = soonest(jobsOf(p.id));
@@ -1011,8 +1081,12 @@ function summary(r) {
     return out.map(spoken);
   }
   const todos = openTodos().filter((t) => t.state === "open");
-  out.push(todos.length ? `Tu as ${todos.length > 1 ? todos.length + " choses" : "une chose"} à décider.` : "Rien n'attend ta décision.");
+  const waits = waitingNow();
+  const mine = todos.length + waits.length;
+  out.push(mine ? (mine > 1 ? `${mine} choses t'attendent.` : "Une chose t'attend.") : "Rien n'attend ta décision.");
+  for (const w of waits) out.push(`${projectName(w.project)} : un agent attend ta réponse. ${w.waiting || w.title}`);
   for (const t of todos.slice(0, 3)) out.push(`${projectName(t.project)} : ${t.title}`);
+  for (const w of runningNow().slice(0, 3)) out.push(workAloud(w, true));
   for (const p of projects()) {
     const n = newCount(p.id);
     out.push(`${p.name}. ${pulse(p.id).text}.${n ? ` ${n > 1 ? n + " nouveautés" : "Une nouveauté"}.` : ""}`);
@@ -1178,6 +1252,7 @@ $("#view").addEventListener("click", (ev) => {
       else openCards.add(id);
       render();
     }
+    else if (a === "drop") drop(act.dataset.id);
     else if (a === "retry") start();
     else if (a === "more-journal") {
       journalMax += 40;
@@ -1218,6 +1293,11 @@ window.addEventListener("scroll", () => scrollOf.set(location.hash || "#accueil"
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && loaded.has("projects")) render();
 });
+
+/* "Actif il y a 3 min" moves by itself, once a minute, while the page is on screen. */
+setInterval(() => {
+  if (!document.hidden && loaded.has("projects")) render();
+}, 60000);
 
 stack.push(location.hash || "#accueil");
 start().then(onRoute);

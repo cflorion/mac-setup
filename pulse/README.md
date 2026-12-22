@@ -15,8 +15,8 @@ that refreshes it and in the `pulse` skill of Florion's account.
 | --- | --- | --- |
 | `collect.py` | builds, checks, durations, deploys, scheduled workflows, Mac load, the Macs and their background jobs | no AI: `gh api` and this repo's files |
 | the refresh session | cloud scheduled tasks and their last run, plain release notes from recent commits, what a new check verifies, new documents | follows `REFRESH.md`, a few times a day |
-| agents at work | what they changed, what they decided, what they put off, what they need from Florion | the `pulse` skill, at the start and the end of a task |
-| Florion | answers to the cards, ideas | in the page |
+| agents at work | where they are, step by step, while they work; what they changed, decided, put off or need from Florion | the `pulse` skill: at the start of a task, at each step, when they stop to wait for him, and at the end |
+| Florion | answers to the cards, ideas, a line he removes | in the page |
 
 The refresh is one scheduled task, "Mise à jour de Pulse", three times a day.
 It always wakes the same thread of the Mac Setup project, which stays
@@ -69,7 +69,23 @@ Every document carries its own `id` (the last part of its path).
 - `processes/{id}`: how something works, as numbered steps; a step may carry
   a `weak` remark.
 - `work/{id}`: what an agent is doing now. `project`, `title`, `by`,
-  `startedAt`, `state` (`running`, `done`), `endedAt`, `result`.
+  `startedAt`, `state`, `updatedAt` (the agent's last sign of life: the page
+  cannot see when a document was written, so the agent writes the time it
+  read from the clock), `endedAt`, `result`.
+  - `steps` is the agent's list of steps, plain sentences, seven at most, and
+    `step` the number of the one in progress, counted from 1. A step change
+    is one small write (`step`, `updatedAt`).
+  - `state: "running"` means the agent is working right now. The page greys
+    the line after thirty minutes without a write and drops it after six
+    hours.
+  - `state: "waiting"` means the agent stopped to ask Florion something;
+    `waiting` says what he must do, in one sentence. The page shows it on top
+    of "À toi", without buttons: the answer goes in the agent's conversation
+    (`thread` is its title, `link` its address when the agent knows it).
+  - `state: "done"` as soon as the agent's own work stops, before its last
+    message.
+  - `dismissedAt` is written by the page when Florion removes a line; a newer
+    `updatedAt` brings it back.
 - `seen/*`: written by the page (what Florion has opened).
 
 ## Running it by hand
@@ -92,7 +108,9 @@ no framework and no build tool. `page/build.py` joins them into
 edit `src/`, run `python3 pulse/page/build.py`, then publish that file as a
 new version of the Pulse artifact (the `pulse` skill has its address). The
 page reads the database and writes only what the person does in it: an
-answer to a card, an idea, what was seen.
+answer to a card, an idea, what was seen, a line removed. What is on screen
+is painted again only when its text changes; ages ("actif il y a 3 min") move
+once a minute.
 
 ## Load per Mac
 

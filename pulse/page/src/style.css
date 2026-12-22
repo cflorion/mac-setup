@@ -166,6 +166,9 @@ h1 { font-size: var(--t-title); line-height: 1.1; margin: 22px 0 4px; letter-spa
 .answer .g { color: var(--ink); }
 .linkbtn { background: none; border: 0; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; color: var(--ink-quiet); font-size: var(--t-small); cursor: pointer; }
 .calm { border: 1.5px solid var(--rule); border-radius: var(--radius); padding: 16px; color: var(--ink-soft); }
+/* an agent that stopped to ask: no buttons here, the answer goes in its conversation */
+.card.wait .acts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 6px; }
+.card.wait a.linkbtn { color: var(--ink); font-weight: 700; }
 
 /* ------------------------------------------------------------------ rows */
 .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
@@ -192,6 +195,23 @@ h1 { font-size: var(--t-title); line-height: 1.1; margin: 22px 0 4px; letter-spa
 .feed .meta { display: block; color: var(--ink-quiet); font-size: var(--t-small); margin-top: 2px; }
 .feed .detail { display: block; color: var(--ink-soft); font-size: 16px; margin-top: 3px; }
 .feed a.title { text-underline-offset: 3px; }
+/* work in progress: the step in progress on one line, the whole list on demand */
+.feed li.quiet .title, .feed li.quiet .prog summary { color: var(--ink-quiet); }
+.feed .linkbtn { padding: 4px 0 0; }
+.prog { margin-top: 3px; }
+.prog summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: baseline; color: var(--ink-soft); font-size: 16px; }
+.prog summary::-webkit-details-marker { display: none; }
+.prog summary .chev { width: 14px; height: 8px; color: var(--ink-quiet); }
+.prog[open] summary .chev { transform: rotate(180deg); }
+.prog ol { list-style: none; margin: 8px 0 2px; padding: 0; }
+.prog ol li { display: grid; grid-template-columns: 14px 1fr; gap: 8px; align-items: baseline; padding: 3px 0; font-size: 16px; color: var(--ink-quiet); }
+.prog ol li.done { color: var(--ink-soft); }
+.prog ol li.doing { color: var(--ink); font-weight: 700; }
+.prog ol li .m { display: flex; justify-content: center; }
+.prog ol li .m .g { width: 12px; height: 12px; color: var(--ink-quiet); }
+.prog ol li.doing .m::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); display: block; position: relative; top: -1px; }
+.prog ol li.todo .m::before { content: ""; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--ink-quiet); display: block; position: relative; top: -1px; box-sizing: border-box; }
+.prog .meta a { text-underline-offset: 3px; }
 .day { font-size: var(--t-small); font-weight: 700; color: var(--ink-quiet); margin: 22px 0 2px; }
 
 /* ----------------------------------------------------------------- facts */
