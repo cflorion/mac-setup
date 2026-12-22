@@ -33,3 +33,6 @@ artifacts/
 # Python
 __pycache__/
 *.pyc
+
+# Pulse: the built page (pulse/page/build.py)
+pulse/page/app/

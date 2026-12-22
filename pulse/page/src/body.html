@@ -1,0 +1,20 @@
+<claude-header id="bar">
+  <a id="back" href="#accueil" hidden><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="backLabel">Pulse</span></a>
+  <span id="brand"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M1 10h8l3-8 5 14 4-9 2 3h10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Pulse</span>
+  <span class="grow"></span>
+  <button id="say" type="button" hidden aria-pressed="false"><svg viewBox="0 0 14 14" aria-hidden="true"><path id="sayIcon" d="M2 1.5v11l10-5.5z" fill="currentColor"/></svg><span id="sayLabel">Écouter</span></button>
+</claude-header>
+<main id="app">
+  <div id="view"><p class="skeleton">Pulse prend le pouls de tes projets…</p></div>
+  <form id="idea" hidden autocomplete="off">
+    <label for="ideaText">Une idée ?</label>
+    <textarea id="ideaText" rows="1" placeholder="Dicte ou écris, je la garde ici" enterkeyhint="done"></textarea>
+    <div class="chips" id="ideaChips" hidden></div>
+    <button class="send" id="ideaSend" type="button" hidden disabled>Garder cette idée</button>
+    <div id="ideaSaved" hidden></div>
+  </form>
+  <nav class="foot" id="foot" hidden>
+    <a href="#journal">Tout le journal</a>
+    <a href="#sources">D'où viennent ces infos</a>
+  </nav>
+</main>

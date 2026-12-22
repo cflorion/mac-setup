@@ -75,6 +75,16 @@ python3 pulse/plan.py --out ~/pulse-out --listing health=… --listing jobs=… 
 holds (a write to an existing document is refused without it) and writes the
 `files` argument of each write call.
 
+## The page
+
+`page/src/` is the page itself: `body.html`, `style.css` and `app.js`, with
+no framework and no build tool. `page/build.py` joins them into
+`page/app/index.html`, the one file the artifact serves. To change the page,
+edit `src/`, run `python3 pulse/page/build.py`, then publish that file as a
+new version of the Pulse artifact (the `pulse` skill has its address). The
+page reads the database and writes only what the person does in it: an
+answer to a card, an idea, what was seen.
+
 ## Load per Mac
 
 A runner-pool runner is named `<role>-<group>-<slot>-<time>-<mac>`, so every
