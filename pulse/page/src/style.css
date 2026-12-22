@@ -214,6 +214,8 @@ h1 { font-size: var(--t-title); line-height: 1.1; margin: 22px 0 4px; letter-spa
 .tile.check .top { display: flex; gap: 8px; align-items: baseline; font-weight: 700; font-size: 16px; }
 .tile.check.no { border-color: var(--signal); }
 .tile.check .what { margin-top: 6px; }
+.tiles.one { grid-template-columns: 1fr; }
+.tile.check .does { display: block; margin-top: 4px; font-size: 16px; line-height: 1.35; color: var(--ink-soft); }
 .chart { margin-top: 12px; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart .cap { display: flex; justify-content: space-between; color: var(--ink-quiet); font-size: var(--t-label); margin-top: 4px; }

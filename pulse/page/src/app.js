@@ -481,22 +481,22 @@ function pDocs(p) {
   return h;
 }
 
-function checkTile(w) {
+function checkTile(w, does) {
   const res = w.last ? w.last.result : "none";
   const red = !!w.failingSince || res === "fail";
   const glyph = res === "running" ? G.run : red ? G.no : res === "ok" ? G.yes : G.none;
   const bits = [];
   if (w.failingSince) bits.push(`Rouge depuis ${whenLe(w.failingSince)}`);
   else if (w.okRate != null) bits.push(`${w.okRate} % réussis`);
-  if (w.medMin != null) bits.push(dur(w.medMin));
-  return `<div class="tile check${red ? " no" : ""}"><div class="top">${glyph}<span>${esc(w.name)}</span></div><span class="what">${esc(bits.join(" · "))}</span></div>`;
+  if (w.medMin != null) bits.push("dure " + dur(w.medMin));
+  return `<div class="tile check${red ? " no" : ""}"><div class="top">${glyph}<span>${esc(w.name)}</span></div>${does ? `<span class="does">${esc(does)}</span>` : ""}<span class="what">${esc(bits.join(" · "))}</span></div>`;
 }
 function pHealth(p) {
   const hl = S.health[p.id];
   let h = `<h1>Santé</h1>`;
   if (!hl || !hl.workflows || !hl.workflows.length) return h + `<p class="muted">Pas de vérification automatique sur ce projet.</p>`;
   h += `<p class="lead state ${hl.level}">${G[hl.level] || G.ok}<span>${esc(hl.headline)}</span></p>`;
-  const known = openIncidents(p.id)[0];
+  const known = openIncidents(p.id).find((i) => i.explains === "checks"); // only an incident that says it is the cause
   if (known && hl.level !== "ok") h += `<p class="small" style="margin:8px 0 0"><a href="#p-${esc(p.id)}-etat">Cause connue : ${esc(known.title.replace(/^[^:]*:\s*/, ""))}</a></p>`;
   const main = hl.workflows.find((w) => w.name === hl.main) || hl.workflows[0];
   const pts = main.series.filter((d) => d.med != null);
@@ -515,8 +515,12 @@ function pHealth(p) {
     h += chart(bars(last14.map((d) => ({ v: d.med || 0, bad: d.n > 0 && d.fail === d.n })), { label: "Durée par jour", fmt: (v) => Math.round(v) + " min" }), when(last14[0].d + "T12:00:00"), when(last14[last14.length - 1].d + "T12:00:00"), "Durée par jour, 14 derniers jours. En couleur : jour entièrement rouge.");
     if (trend) h += `<p class="small muted" style="margin:8px 0 0">${esc(trend)}</p>`;
   }
+  // What each check verifies, in plain words: written by hand in the project's own document.
+  const does = {};
+  for (const c of p.checks || []) if (c && c.name && c.what) does[c.name] = c.what;
+  const explained = hl.workflows.some((w) => does[w.name]);
   h += sec("Les vérifications");
-  h += `<div class="tiles">${hl.workflows.map(checkTile).join("")}</div>`;
+  h += `<div class="tiles${explained ? " one" : ""}">${hl.workflows.map((w) => checkTile(w, does[w.name])).join("")}</div>`;
   const act = hl.days.slice(-14);
   if (act.some((d) => d.runs)) {
     h += sec("Activité");

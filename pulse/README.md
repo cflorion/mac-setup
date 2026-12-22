@@ -34,8 +34,10 @@ is a number measured.
 
 Every document carries its own `id` (the last part of its path).
 
-- `projects/{pid}`: `name`, `order`, `about`. Project ids: the `id` of
-  `projects.json`.
+- `projects/{pid}`: `name`, `order`, `about`, and `checks`: what each
+  automatic check verifies, as `{name, what}` with the workflow's name and one
+  French sentence. Written by hand; a refresh never touches it. Project ids:
+  the `id` of `projects.json`.
 - `items/{id}`: one line of the journal. `project`, `kind`, `title` (one
   French sentence), `at` (ISO time), `state`, and optionally `detail` (one or
   two sentences), `why`, `source`, `link`.
@@ -48,6 +50,8 @@ Every document carries its own `id` (the last part of its path).
   - `later`, `idea`: put off, or thought of (`remind` says when to bring it
     back).
   - `incident`: something broke; `state` is `open` until it is fixed.
+    `explains: "checks"` when it is the reason the project's checks are red:
+    the health page then links to it as the known cause.
   - `doc`: a document or a mock-up an agent made; `link`, `docType`, `unread`.
 - `jobs/{id}`: something that runs by itself. `project`, `source` (`cloud`,
   `github` or `mac`), `name`, `what`, `where`, `schedule` (French words),
