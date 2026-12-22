@@ -17,7 +17,7 @@ When the user ask changes, the goal is to update this macOs setup repo.
 - `make brew` — Install Homebrew packages only
 - `make macos` — Apply all macOS defaults
 - `make flashspace` — Stop AeroSpace and start FlashSpace app workspaces plus auxiliary skhd shortcuts
-- `make eye-break` — Build the EyeBreak menu-bar app (eye breaks) into `~/Applications` and start it at login
+- `make eye-break` — Build the EyeBreak menu-bar app (eye breaks) into `~/Applications` and start it at login, on `mac-mat` only (removed elsewhere)
 - `make fuji-webcam` — Install FUJIFILM X Webcam from the bundled `.pkg` (no Homebrew cask exists; needs sudo, restart after)
 - `make sketchybar` — Build and enable the optional SketchyBar setup
 - `make disable-sketchybar` — Stop SketchyBar and its theme watcher without deleting their configuration

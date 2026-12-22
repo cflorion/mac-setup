@@ -168,7 +168,7 @@ mac-setup/
 │   ├── raycast/          # Raycast config export (*.rayconfig)
 │   └── msga/             # msga prefs: e-ink theme, font (merged by `make msga`)
 │
-├── apps/eye-break/       # EyeBreak: menu-bar app for eye breaks (`make eye-break`)
+├── apps/eye-break/       # EyeBreak: menu-bar app for eye breaks, mac-mat only (`make eye-break`)
 ├── launchd/              # LaunchAgents (e.g. daily trackers in Safari, Somneo sync)
 ├── wallpapers/           # Wallpapers
 │

@@ -16,7 +16,7 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # apps are only checked, last: make mas needs a manual sign-in and downloads
 # Xcode (several GB).
 INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects agents skhd macos cleanshot raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
-UPDATE_STEPS := retired brew node link secrets projects agents skhd macos cleanshot ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
+UPDATE_STEPS := retired brew node link secrets projects agents skhd macos cleanshot eye-break ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
 
 # The tracker visits run on Glossy only, by name, not role (Florion's choice,
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
@@ -25,6 +25,10 @@ TRACKERS_MAC := gloss
 # CI jobs boot iOS simulators all day on the M1 Max only: SimCrashDismiss closes their
 # crash dialogs there and is removed elsewhere.
 SIM_CRASH_DISMISS_MACS := old retro
+
+# EyeBreak (eye breaks) belongs on Mat only and is removed elsewhere (Florion's
+# choice, 2026-12-22).
+EYE_BREAK_MAC := mat
 
 .PHONY: vm-setup vm-test vm-again all install update sync drift leave projects secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast cleanshot sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
@@ -351,8 +355,6 @@ sim-crash-dismiss:
 		echo "==> SimCrashDismiss: $(SIM_CRASH_DISMISS_MACS) only, not installed here"; \
 	fi
 
-# Build the EyeBreak menu-bar app (20-20-20 eye breaks) into ~/Applications
-# and start it at login. Needs only the Xcode Command Line Tools (swiftc).
 # RunnerBar (cflorion/runnerbar): ONE menu-bar app + floating badge for every
 # GitHub Actions runner on this Mac. Each producer registers a source in
 # ~/.runnerbar/sources.d; the old one-app-per-project agents are removed.
@@ -431,14 +433,31 @@ automations:
 	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.automations.plist
 	@echo "  Page: ~/.local/state/automations/index.html (open it with: automations)"
 
+# Build the EyeBreak menu-bar app (20-20-20 eye breaks) into ~/Applications
+# and start it at login. Needs only the Xcode Command Line Tools (swiftc).
+# EYE_BREAK_MAC only: removed elsewhere. Left alone when nothing changed, so an
+# update does not restart an app that was paused or quit.
+EYE_BREAK_BIN := $(HOME)/Applications/EyeBreak.app/Contents/MacOS/EyeBreak
 eye-break:
-	@echo "==> Building EyeBreak..."
-	@bash ./apps/eye-break/build.sh
-	@mkdir -p $(HOME)/Library/LaunchAgents
-	@sed "s|__HOME__|$(HOME)|g" launchd/com.user.eye-break.plist > $(HOME)/Library/LaunchAgents/com.user.eye-break.plist
-	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.eye-break.plist 2>/dev/null || true
-	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.eye-break.plist
-	@echo "  EyeBreak running (eye icon in the menu bar)."
+	@if [ "$$(./machine-name.sh get)" != "$(EYE_BREAK_MAC)" ]; then \
+		launchctl bootout gui/$$(id -u)/com.user.eye-break 2>/dev/null || true; \
+		pkill -x EyeBreak 2>/dev/null || true; \
+		/bin/rm -f $(HOME)/Library/LaunchAgents/com.user.eye-break.plist; \
+		/bin/rm -rf $(HOME)/Applications/EyeBreak.app; \
+		echo "==> EyeBreak: mac-$(EYE_BREAK_MAC) only, not installed here"; \
+	elif [ "$(EYE_BREAK_BIN)" -nt apps/eye-break/EyeBreak.swift ] \
+		&& [ "$(EYE_BREAK_BIN)" -nt apps/eye-break/Info.plist ] \
+		&& launchctl print gui/$$(id -u)/com.user.eye-break >/dev/null 2>&1; then \
+		echo "==> EyeBreak up to date"; \
+	else \
+		set -e; echo "==> Building EyeBreak..."; \
+		bash ./apps/eye-break/build.sh; \
+		mkdir -p $(HOME)/Library/LaunchAgents; \
+		launchctl bootout gui/$$(id -u)/com.user.eye-break 2>/dev/null || true; \
+		sed "s|__HOME__|$(HOME)|g" launchd/com.user.eye-break.plist > $(HOME)/Library/LaunchAgents/com.user.eye-break.plist; \
+		launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/com.user.eye-break.plist; \
+		echo "  EyeBreak running (eye icon in the menu bar)."; \
+	fi
 
 # Safari web apps (File > Add to Dock) listed in safari-webapps.sh, e.g. Google
 # Chat. Created only when missing from ~/Applications, by driving Safari's menu:

@@ -25,8 +25,5 @@ Compile `EyeBreak.swift` avec `swiftc` (Command Line Tools suffisent), installe
 
 ## Désinstaller
 
-```sh
-launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.user.eye-break.plist
-```
-
-puis supprimer `~/Applications/EyeBreak.app` et le plist.
+EyeBreak ne va que sur mac-mat (`EYE_BREAK_MAC` dans le Makefile). Sur un autre Mac,
+`make eye-break` (ou `make sync`) la retire.

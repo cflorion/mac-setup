@@ -70,9 +70,14 @@ if [[ "$(cat "$HOME/.config/mac-setup/role")" == desktop ]]; then
 else
   check "secrets: not the desktop one" not test -f "$HOME/.config/mac-setup/vm-test-desktop"
 fi
-for a in io.github.cflorion.agent-memory-sync io.github.cflorion.automations io.github.cflorion.runner-pool com.user.mac-cleanup com.user.eye-break; do
+for a in io.github.cflorion.agent-memory-sync io.github.cflorion.automations io.github.cflorion.runner-pool com.user.mac-cleanup; do
   check "$a is loaded" agent "$a"
 done
+if [[ "$name" == mat ]]; then
+  check "EyeBreak is loaded" agent com.user.eye-break
+else
+  check "EyeBreak is not on this Mac" not test -e "$HOME/Applications/EyeBreak.app"
+fi
 check "Tailscale's service is running" pgrep -x tailscaled
 new="$(surprises)"
 check "no new step to do by hand" test -z "$new"

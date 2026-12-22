@@ -7,7 +7,7 @@
    "what": "Réécrit la page locale qui liste toutes les tâches de fond de ce Mac."},
   {"label": "com.user.mac-cleanup", "name": "Ménage de la semaine",
    "what": "Repère les restes de builds inutilisés depuis 30 jours. Ne supprime que si tu l'as autorisé."},
-  {"label": "com.user.eye-break", "name": "Pause pour les yeux",
+  {"label": "com.user.eye-break", "name": "Pause pour les yeux", "where": "Mat",
    "what": "Lance EyeBreak à l'ouverture de session."},
   {"label": "com.user.trackers-daily", "name": "Visite quotidienne des trackers", "where": "Gloss",
    "schedule": "une fois par jour",
