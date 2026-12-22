@@ -10,6 +10,7 @@ html = f"""<!DOCTYPE html>
 <title>Pulse</title>
 <meta name="claude:search" content="Tableau de bord personnel qui prend le pouls de projets confiés à des agents de développement. Il montre ce qui attend une décision, ce qui a changé, les tâches prévues, les builds et la charge des Macs.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script type="application/json" id="claude-artifacts-manifest">{{"permissions": ["full-access", "menu-bar"]}}</script>
 <style>
 {(src / 'style.css').read_text()}</style>
 </head>

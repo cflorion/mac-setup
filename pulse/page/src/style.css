@@ -170,6 +170,8 @@ h1 { font-size: var(--t-title); line-height: 1.1; margin: 22px 0 4px; letter-spa
 /* an agent that stopped to ask: no buttons here, the answer goes in its conversation */
 .card.wait .acts { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 6px; }
 .card.wait a.linkbtn { color: var(--ink); font-weight: 700; }
+/* this Mac's own card, in the app's window: it sits right under the date */
+.card.here { margin-top: 16px; }
 
 /* ------------------------------------------------------------------ rows */
 .rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }

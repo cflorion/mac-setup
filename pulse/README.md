@@ -17,6 +17,7 @@ that refreshes it and in the `pulse` skill of Florion's account.
 | the refresh session | cloud scheduled tasks and their last run, plain release notes from recent commits, what a new check verifies, new documents | follows `REFRESH.md`, a few times a day |
 | agents at work | where they are, step by step, while they work; what they changed, decided, put off or need from Florion | the `pulse` skill: at the start of a task, at each step, when they stop to wait for him, and at the end |
 | Florion | answers to the cards, ideas, a line he removes | in the page |
+| a Mac where Pulse is installed | what runs there right now: builds running or waiting, its runners, its background jobs | no AI: the page runs `live.py` every 30 seconds (see "Pulse on a Mac") |
 
 The refresh is one scheduled task, "Mise à jour de Pulse", three times a day.
 It always wakes the same thread of the Mac Setup project, which stays
@@ -87,6 +88,25 @@ Every document carries its own `id` (the last part of its path).
   - `dismissedAt` is written by the page when Florion removes a line; a newer
     `updatedAt` brings it back.
 - `seen/*`: written by the page (what Florion has opened).
+- `live/{mac}`: what runs now, written by Pulse installed on that Mac and by
+  nobody else (`gloss`, `retro`, `mat`). `at` is when the Mac last wrote;
+  `sig` changes when anything else in the document does.
+  - `builds`: the runs GitHub has not finished in the repos of
+    `projects.json`: `project`, `workflow`, `state` (`running`, `waiting`),
+    `since`, `macs` (the Macs its jobs run on, `github` for GitHub's own
+    machines), `running` and `waiting` (jobs), `waitsFor: "mac"` when a
+    waiting job asks for one of the Macs. `others` counts the builds this
+    Mac runs for any other repository: counted, never named.
+  - `runners`: `total`, `busy`, `state` (`running`, `paused`, `degraded`,
+    `stopped`) and `mode` of runner-pool on that Mac.
+  - `jobs`: the LaunchAgents of that Mac as its automations page last saw
+    them: `count`, `bad` (name and state of the failing ones), `at`.
+  - `github`: `ok` and `at` of that Mac's last reading of GitHub; `errors`:
+    what the script could not read (`name`, `runners`, `jobs`, `github`).
+  - Instead of all that, `asks` (`allow`, `denied`, `off`) when the app on
+    that Mac may not read it, or `down` (a code) when its reading fails twice
+    in a row. `live/app` carries `asks` for a Mac whose name is not known yet.
+  - The page calls a feed silent after seven minutes without a write.
 
 ## Running it by hand
 
@@ -126,6 +146,52 @@ ten minutes does nothing. The artifact declares the `mcp` capability for the
 `Claude Code Remote` connector with two tools, `list_triggers` and
 `fire_trigger`: add a tool there before the page calls it.
 
+## Pulse on a Mac
+
+The same page, installed as an app from the Claude desktop app ("Install as
+app" in the artifact's menu, or the button at the bottom of "Macs et builds"),
+gets a window of its own, an item in the menu bar and, once Florion allows it
+in the app's window, the right to run commands on that Mac. It runs one,
+always the same, every 30 seconds:
+
+```sh
+/usr/bin/python3 ~/code/mac-setup/pulse/live.py
+```
+
+`live.py` (no AI, standard library, system Python) prints one line of JSON:
+the builds GitHub has not finished and the Mac each runs on, this Mac's
+runners, its background jobs. It reads runner-pool's own state files, the
+last snapshot of the automations page and GitHub, once a minute, with the
+mark GitHub gave each page last time: while nothing moved, GitHub answers
+"not modified" and counts nothing against the hourly limit. It never lists
+processes, and prints no path, token, log or error text. `--pretty` shows the
+same answer readably; `--no-github` skips GitHub.
+
+The page rebuilds that answer field by field, then writes it to
+`live/<mac>` when its `sig` changed, and every five minutes otherwise. Every
+other Pulse, the phone first, reads it: "En ce moment" on the Macs page, the
+Macs row of the home page, the builds of a project under its "En cours", the
+failing background jobs. No word read from the database, from a connector or
+from Claude ever reaches a command: the page has no other command than the
+one above.
+
+What to know before relying on it:
+
+- The permission is Claude's own ("full access": run programs, change
+  files), asked in the app's window, and it is asked again for every new
+  published version of the page. Until Florion allows it again on that Mac,
+  the feed stops; the app writes `asks: "allow"` so that the phone says which
+  Mac waits. So: change the page rarely, and put what can live in `live.py`
+  there (a `git pull` updates it, no permission asked).
+- The feed lives as long as the app runs. With its menu bar item, closing
+  the window only hides it; after a restart of the Mac, the app has to be
+  opened again.
+- The artifact declares the `desktop` capability, and the page lists the two
+  permissions it uses (`full-access`, `menu-bar`) in its
+  `claude-artifacts-manifest` tag, written by `page/build.py`.
+- A Mac without the app says nothing itself: its builds are seen through
+  GitHub by a Mac that has it, its background jobs are not.
+
 ## Load per Mac
 
 A runner-pool runner is named `<role>-<group>-<slot>-<time>-<mac>`, so every
@@ -134,6 +200,8 @@ before that suffix existed count as `inconnu`.
 
 ## Not there yet
 
-- The live state of the Macs' background jobs (the list comes from this repo).
+- The background jobs of a Mac where Pulse is not installed (the list comes
+  from this repo; their state only from a Mac that runs the app).
+- Starting the Pulse app by itself after a restart of the Mac.
 - Tests shown by domain.
 - Agents that are not Claude sessions writing to Pulse.

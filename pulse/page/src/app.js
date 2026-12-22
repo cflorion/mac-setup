@@ -24,9 +24,9 @@ const KIND = { news: "nouveauté", decision: "décision", later: "plus tard", id
 const POSTS = { builds: "builds", publishing: "publication", "mac-journeys": "parcours Mac de KissMail", tpe: "TPE", boox: "tablettes BOOX", "ioniontv-runners": "runners d'ionionTV", somneo: "réveil Somneo" };
 
 /* ------------------------------------------------------------------ state */
-const S = { projects: [], items: [], jobs: [], health: {}, machines: {}, processes: [], work: [], seen: {} };
-const KEYED = new Set(["health", "machines", "seen"]);
-const COLLECTIONS = ["projects", "items", "jobs", "health", "machines", "processes", "work", "seen"];
+const S = { projects: [], items: [], jobs: [], health: {}, machines: {}, processes: [], work: [], seen: {}, live: {} };
+const KEYED = new Set(["health", "machines", "seen", "live"]);
+const COLLECTIONS = ["projects", "items", "jobs", "health", "machines", "processes", "work", "seen", "live"];
 const loaded = new Set();
 let db = null;
 let tts = null;
@@ -344,6 +344,332 @@ async function refreshNow() {
   render();
 }
 
+/* ---------- the Macs, live ----------
+   A Mac where Pulse is installed as an app writes live/<mac> itself (next block): the builds running or waiting,
+   its runners, its background jobs. Every other Pulse, the phone first, only reads it. A feed is a document like
+   any other: its words are shown as text, and nothing in it is ever run. */
+const FEED_STALE = 7 * 6e4; // a Mac writes when something changes, and every five minutes at least
+const macName = (id) => (((S.machines.macs || {}).macs || []).find((x) => x.id === id) || {}).name || (id === "github" ? "GitHub" : "");
+const feeds = () => Object.values(S.live).filter((f) => f && typeof f === "object" && iso(f.at));
+const feedAge = (f) => Date.now() - Date.parse(f.at);
+const liveFeeds = () => feeds().filter((f) => f.mac && !f.asks && !f.down && feedAge(f) < FEED_STALE);
+function buildsNow(pid) {
+  const seen = new Set();
+  const out = [];
+  for (const f of liveFeeds().sort((a, b) => feedAge(a) - feedAge(b)))
+    for (const b of Array.isArray(f.builds) ? f.builds : []) {
+      if (!b || typeof b.id !== "string" || seen.has(b.id) || (pid && b.project !== pid)) continue;
+      /* a run that has waited since this morning is stuck, not in progress */
+      if (b.state !== "running" && !(Date.now() - Date.parse(b.since) < 6 * 36e5)) continue;
+      seen.add(b.id);
+      out.push(b);
+    }
+  return out.sort((a, b) => (a.state === "running" ? 0 : 1) - (b.state === "running" ? 0 : 1) || String(a.since).localeCompare(String(b.since)));
+}
+const onMacs = (b) => (Array.isArray(b.macs) ? b.macs : []).map(macName).filter(Boolean);
+function buildLine(b, withProject) {
+  const macs = onMacs(b);
+  const where = b.state !== "running" ? (b.waitsFor === "mac" ? "attend un Mac" : "attend son tour") : macs.length ? "sur " + macs.join(" et ") : "en cours";
+  const since = iso(b.since) ? `depuis ${dayDiff(D(b.since)) === 0 ? clock(D(b.since)) : when(b.since)}` : "";
+  const meta = [withProject ? projectName(b.project) : "", where, since].filter(Boolean).join(" · ");
+  return `<li><span class="mark">${b.state === "running" ? G.run : ""}</span><span><span class="title">Build « ${esc(b.workflow)} »</span><span class="meta">${esc(meta)}</span></span></li>`;
+}
+const FEED_DOWN = { NAME: "ce Mac n'a pas encore de nom", SCRIPT: "le relevé du dépôt mac-setup ne répond pas", EPERM: "l'autorisation a été retirée", ENOSYS: "les commandes y sont désactivées" };
+/* What a Mac's feed needs from you, if anything: one sentence, or nothing. */
+function feedTrouble(f) {
+  const name = macName(f.mac);
+  if (f.asks && feedAge(f) < 864e5)
+    return f.asks === "denied" ? `Tu as refusé à Pulse l'accès à ${name || "un Mac"} : pas de direct.`
+      : f.asks === "off" ? `Pas de direct sur ${name || "ce Mac"} : l'app Claude n'y donne pas à Pulse l'accès aux commandes.`
+        : `${name || "Un Mac"} attend ton autorisation pour le direct. Ouvre Pulse sur ce Mac.`;
+  if (!f.mac || f.asks) return "";
+  if (f.down && feedAge(f) < 864e5) return `Le direct de ${name || f.mac} est en panne : ${FEED_DOWN[f.down] || "erreur inattendue"}.`;
+  if (feedAge(f) >= FEED_STALE && feedAge(f) < 3 * 864e5) return `${name || f.mac} ne dit plus rien depuis ${dayDiff(D(f.at)) === 0 ? clock(D(f.at)) : when(f.at)}. Ouvre Pulse sur ce Mac.`;
+  return "";
+}
+/* The home row of the Macs: what runs now when a Mac says so, the week's figure otherwise. */
+function machinesLine(u) {
+  const asks = feeds().find((f) => f.asks === "allow" && feedAge(f) < 864e5);
+  if (asks) return `${G.watch}<span>${esc((macName(asks.mac) || "Un Mac") + " attend ton autorisation pour le direct")}</span>`;
+  if (liveFeeds().length) {
+    const b = buildsNow().filter((x) => x.state === "running");
+    if (!b.length) return "Aucun build en cours";
+    const names = b.slice(0, 2).map((x) => projectName(x.project) + (onMacs(x).length ? " sur " + onMacs(x).join(" et ") : ""));
+    return esc(`${plural(b.length, "build")} en cours : ${names.join(", ")}${b.length > 2 ? "…" : ""}`);
+  }
+  return u && u.jobs ? esc(`Un build en cours environ ${about(u.unionMin / u.windowDays)} par jour`) : "Qui fait quoi, et la charge";
+}
+function nowBlock() {
+  const all = feeds();
+  if (!all.length) return "";
+  let h = "";
+  const on = liveFeeds();
+  if (on.length) {
+    const builds = buildsNow();
+    h += builds.length ? `<ul class="feed">${builds.map((b) => buildLine(b, true)).join("")}</ul>` : `<p class="muted">Aucun build en cours.</p>`;
+    const others = on.reduce((n, f) => n + (Number(f.others) || 0), 0);
+    if (others) h += `<p class="small muted" style="margin:10px 0 0">Et ${esc(plural(others, "build"))} d'un autre dépôt.</p>`;
+    const names = on.map((f) => macName(f.mac) || f.mac);
+    h += `<p class="stamp tight">${esc(names.join(" et "))} ${names.length > 1 ? "le disent" : "le dit"} en direct.${on.some((f) => f.github && f.github.ok === false) ? " GitHub ne lui répond pas : seuls ses propres builds sont sûrs." : ""}</p>`;
+  }
+  h += all.map(feedTrouble).filter(Boolean).map((t) => `<p class="note">${esc(t)}</p>`).join("");
+  return h ? sec("En ce moment") + h : "";
+}
+function macLive(x) {
+  const f = liveFeeds().find((y) => y.mac === x.id);
+  if (!f) return "";
+  const parts = [];
+  const r = f.runners;
+  if (r && typeof r === "object") parts.push(r.state === "stopped" ? "runners arrêtés" : r.state === "paused" || r.mode === "off" ? "runners en pause" : `${Number(r.busy) || 0} ${r.busy > 1 ? "runners occupés" : "runner occupé"} sur ${Number(r.total) || 0}`);
+  const bad = f.jobs && Array.isArray(f.jobs.bad) ? f.jobs.bad.length : -1;
+  if (bad >= 0) parts.push(bad ? plural(bad, "tâche de fond en échec", "tâches de fond en échec") : "tâches de fond en ordre");
+  return parts.length ? `<span class="meta">En direct : ${esc(parts.join(" · "))}</span>` : "";
+}
+const badJobs = () => liveFeeds().filter((f) => f.jobs && Array.isArray(f.jobs.bad) && f.jobs.bad.length);
+
+/* ---------- this Mac ----------
+   Installed as an app from the Claude desktop app, on a Mac, the page may run commands there once you allow it.
+   It runs one, always the same: the repo's own pulse/live.py, which prints what runs on that Mac as JSON, every
+   30 seconds. The page checks that answer field by field and writes it to live/<mac>, when it changed and every
+   five minutes otherwise. No word read from the database, from a connector or from Claude ever reaches a command. */
+const HERE_EVERY = 30e3;
+const HERE_BEAT = 5 * 6e4;
+const MAC_ID = /^(?!app$)[a-z]{2,12}$/;
+let desk = null;
+const here = { on: false, app: false, perm: "", bar: "", mac: "", home: "", sig: "", wroteAt: 0, error: "", code: "", fails: 0, waits: 0, busy: false, install: "", flagged: "", tray: "" };
+const HERE_WHY = Object.assign({}, FEED_DOWN, { HOME: "dossier personnel inattendu", DB: "l'écriture dans la base de Pulse a échoué" });
+function recall() {
+  try {
+    const m = localStorage.getItem("pulse-mac") || "";
+    return MAC_ID.test(m) ? m : "";
+  } catch (e) {
+    return "";
+  }
+}
+function remember(m) {
+  try {
+    localStorage.setItem("pulse-mac", m);
+  } catch (e) {
+    /* this window keeps nothing: the name comes back with the next reading */
+  }
+}
+const clip = (x, n) => (typeof x === "string" ? x.slice(0, n) : "");
+const whole = (x) => (Number.isFinite(x) && x > 0 ? Math.min(Math.round(x), 999) : 0);
+/* The script's answer, rebuilt field by field: only what the readers show, at the sizes they expect. */
+function cleanFeed(raw) {
+  if (!raw || typeof raw !== "object" || !MAC_ID.test(raw.mac || "") || !iso(raw.at)) return null;
+  const r = raw.runners && typeof raw.runners === "object" ? { total: whole(raw.runners.total), busy: whole(raw.runners.busy), state: clip(raw.runners.state, 12), mode: clip(raw.runners.mode, 4) } : null;
+  const builds = (Array.isArray(raw.builds) ? raw.builds : [])
+    .slice(0, 12)
+    .filter((b) => b && typeof b === "object" && typeof b.id === "string" && b.id)
+    .map((b) => ({ id: clip(b.id, 60), project: clip(b.project, 30), workflow: clip(b.workflow, 80), state: b.state === "running" ? "running" : "waiting", since: iso(b.since), macs: (Array.isArray(b.macs) ? b.macs : []).slice(0, 4).map((m) => clip(m, 12)), running: whole(b.running), waiting: whole(b.waiting), waitsFor: b.waitsFor === "mac" ? "mac" : "" }));
+  const j = raw.jobs && typeof raw.jobs === "object" ? { at: iso(raw.jobs.at), count: whole(raw.jobs.count), bad: (Array.isArray(raw.jobs.bad) ? raw.jobs.bad : []).slice(0, 8).map((x) => ({ name: clip(x && x.name, 80), text: clip(x && x.text, 60) })) } : null;
+  const g = raw.github && typeof raw.github === "object" ? raw.github : {};
+  return { id: raw.mac, v: 1, mac: raw.mac, at: raw.at, sig: clip(raw.sig, 32), runners: r, builds, others: whole(raw.others), jobs: j, github: { at: iso(g.at), ok: g.ok === true }, errors: (Array.isArray(raw.errors) ? raw.errors : []).slice(0, 6).map((e) => clip(e, 12)) };
+}
+const PULSE_LINE = "M1 10h8l3-8 5 14 4-9 2 3h10";
+function iconPng(size, ink, plate) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const g = c.getContext("2d");
+  if (plate) {
+    const m = size * 0.09;
+    g.fillStyle = plate;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(m, m, size - 2 * m, size - 2 * m, size * 0.19);
+    else g.rect(m, m, size - 2 * m, size - 2 * m);
+    g.fill();
+  }
+  const k = (size * (plate ? 0.56 : 0.94)) / 34;
+  g.translate((size - 34 * k) / 2, (size - 18 * k) / 2);
+  g.scale(k, k);
+  g.strokeStyle = ink;
+  g.lineWidth = plate ? 2.6 : 3.2;
+  g.lineCap = g.lineJoin = "round";
+  g.stroke(new Path2D(PULSE_LINE));
+  return c.toDataURL("image/png");
+}
+async function readPerms() {
+  try {
+    const st = await desk.permissions.state();
+    here.perm = st["full-access"] || "unavailable";
+    here.bar = st["menu-bar"] || "unavailable";
+  } catch (e) {
+    here.perm = "unavailable";
+  }
+}
+/* The menu bar item: how many things wait for you, and a press brings the window back. */
+function trayNow() {
+  if (!here.app || !desk.tray || here.bar !== "granted" || !loaded.has("items") || !loaded.has("work")) return;
+  const mine = openTodos().filter((t) => t.state === "open").length + waitingNow().length;
+  const builds = buildsNow().filter((b) => b.state === "running").length;
+  const tip = `${mine ? (mine > 1 ? mine + " choses t'attendent" : "Une chose t'attend") : "Rien ne t'attend"}${builds ? " · " + plural(builds, "build") + " en cours" : ""}`;
+  if (tip === here.tray) return;
+  here.tray = tip;
+  const opt = { icon: iconPng(36, "#000000", ""), toolTip: tip, click: () => desk.window.show().catch(() => {}) };
+  if (mine) opt.title = String(mine);
+  try {
+    Promise.resolve(desk.tray.set(opt)).catch(() => {
+      here.tray = "";
+    });
+  } catch (e) {
+    here.tray = "";
+  }
+}
+/* Not allowed to read this Mac (a new version of the page asks again): say so where the phone sees it. */
+async function flag(fields) {
+  const id = here.mac || recall() || "app";
+  const key = id + JSON.stringify(fields);
+  if (key === here.flagged) return;
+  here.flagged = key;
+  try {
+    await db.doc("live/" + id).set(Object.assign({ id, v: 1, mac: id === "app" ? "" : id, at: new Date().toISOString() }, fields));
+    here.sig = ""; // the next good reading is written at once, over this
+  } catch (e) {
+    here.flagged = "";
+  }
+}
+async function readHere() {
+  if (!here.home) {
+    const home = await desk.os.homedir();
+    if (!/^\/Users\/[\w.-]+$/.test(home)) throw new Error("HOME");
+    here.home = home;
+  }
+  const out = await desk.childProcess.exec(`/usr/bin/python3 "${here.home}/code/mac-setup/pulse/live.py"`, { timeout: 25000 });
+  let raw = null;
+  try {
+    raw = JSON.parse(out.stdout);
+  } catch (e) {
+    /* no answer to read: told below */
+  }
+  const feed = cleanFeed(raw);
+  if (!feed) throw new Error(raw && Array.isArray(raw.errors) && raw.errors.includes("name") ? "NAME" : "SCRIPT");
+  here.mac = feed.mac;
+  remember(feed.mac);
+  if (feed.sig && feed.sig === here.sig && Date.now() - here.wroteAt < HERE_BEAT) return;
+  try {
+    await db.doc("live/" + feed.mac).set(feed);
+  } catch (e) {
+    throw new Error("DB");
+  }
+  here.sig = feed.sig;
+  here.wroteAt = Date.now();
+  here.flagged = "";
+  if (S.live.app && S.live.app.asks) Promise.resolve(db.doc("live/app").set({ id: "app", v: 1, mac: "", at: feed.at, asks: "" })).catch(() => {});
+}
+async function relay() {
+  if (!here.app || here.busy || !db) return;
+  here.busy = true;
+  const key = () => [here.perm, here.bar, here.code, here.mac, here.waits > 2].join();
+  const before = key();
+  await readPerms();
+  if (here.perm !== "unavailable") here.waits = 0;
+  if (here.perm === "granted") {
+    try {
+      await readHere();
+      here.code = here.error = "";
+      here.fails = 0;
+    } catch (e) {
+      const code = (String((e && e.message) || "").match(/^[A-Z]{2,}\b/) || ["?"])[0];
+      here.code = code;
+      here.error = HERE_WHY[code] || "erreur inattendue";
+      here.sig = "";
+      here.fails += 1;
+      /* one missed reading is a hiccup; two in a row is worth telling the phone */
+      if (here.fails > 1 && code !== "DB" && (here.mac || recall())) await flag({ down: code });
+    }
+    trayNow();
+  } else if (here.perm === "prompt" || here.perm === "denied") {
+    await flag({ asks: here.perm === "denied" ? "denied" : "allow" });
+  } else {
+    /* "unavailable" can mean "not known yet" while the app signs in: after a minute, it is the answer */
+    here.waits += 1;
+    if (here.waits > 2) await flag({ asks: "off" });
+  }
+  here.busy = false;
+  if (before !== key()) draw();
+}
+async function initDesk() {
+  if (here.on) return;
+  here.on = true;
+  try {
+    desk = await window.claude.use("desktop");
+  } catch (e) {
+    desk = null;
+  }
+  if (!desk) return;
+  try {
+    if (desk.install)
+      Promise.resolve(desk.install.state())
+        .then((st) => {
+          here.install = st;
+          draw();
+        })
+        .catch(() => {});
+  } catch (e) {
+    /* no offer to install here */
+  }
+  if (desk.fs && desk.childProcess && desk.permissions) {
+    here.app = true;
+    try {
+      Promise.resolve(desk.app.dock.setIcon(iconPng(256, "#ffffff", "#000000"))).catch(() => {});
+    } catch (e) {
+      /* the app keeps its stock icon */
+    }
+    await relay();
+    setInterval(relay, HERE_EVERY);
+  }
+  draw();
+}
+/* A reading may be in flight when you answer: let it end, then read again with the new permission. */
+async function relayNow() {
+  for (let i = 0; i < 100 && here.busy; i++) await new Promise((r) => setTimeout(r, 100));
+  await relay();
+  render();
+}
+/* Your click is what lets Claude ask: its own dialog says what the access covers. */
+async function allowHere() {
+  if (!here.app) return;
+  try {
+    await desk.permissions.request(["full-access", "menu-bar"]);
+  } catch (e) {
+    /* refused or not possible now: the card says which */
+  }
+  await relayNow();
+}
+async function managePerms() {
+  try {
+    await desk.permissions.manage();
+  } catch (e) {
+    /* nothing opened */
+  }
+  await relayNow();
+}
+async function installApp(open) {
+  try {
+    const r = await (open ? desk.install.open() : desk.install.request());
+    if (r === "installed" || r === "opened") here.install = "installed";
+    else if (r === "unavailable" || r === "failed") toast(open ? "L'app Pulse n'a pas pu s'ouvrir." : "L'installation n'a pas pu se faire ici.");
+  } catch (e) {
+    toast("Pas possible ici.");
+  }
+  render();
+}
+/* In the app's own window: the state of this Mac's feed, and the one button it may need. */
+function hereCard() {
+  if (!here.app) return "";
+  const name = macName(here.mac || recall());
+  if (here.perm === "granted")
+    return here.error ? `<p class="note">Le direct de ce Mac est en panne : ${esc(here.error)}.</p>`
+      : here.mac ? `<p class="stamp tight">${esc(name || "Ce Mac")} dit ici ce qui tourne, en direct.${here.bar === "granted" ? "" : " Garde cette fenêtre ouverte : sans l'icône de la barre de menus, la fermer arrête le direct."}</p>` : "";
+  if (here.perm === "prompt")
+    return `<article class="card wait here"><div class="tag">${esc(name || "Ce Mac")} · Le direct</div><h3>Laisser Pulse dire ce qui tourne sur ce Mac</h3>
+      <p class="ctx">Pulse lancera une seule commande, toujours la même, toutes les 30 secondes : le relevé du dépôt mac-setup. Elle lit les builds en cours, les runners et les tâches de fond, et ne change rien. Claude redemande cet accord à chaque nouvelle version de la page.</p>
+      <div class="opts"><button class="opt" type="button" data-act="allow">Autoriser</button></div></article>`;
+  if (here.perm === "denied") return `<p class="note">Tu as refusé à Pulse l'accès à ce Mac : pas de direct ici. <button class="linkbtn" type="button" data-act="perms">Ouvrir les autorisations</button></p>`;
+  return here.waits > 2 ? `<p class="note">Ici, l'app Claude ne donne pas à Pulse l'accès aux commandes de ce Mac : pas de direct. C'est un réglage de l'app ou du compte.</p>` : "";
+}
+
 /* ------------------------------------------------------------------ pieces */
 const sec = (label, cls, link) =>
   `<div class="sec${cls ? " " + cls : ""}"><span>${esc(label)}</span>${link ? `<a href="${esc(link[0])}">${esc(link[1])}</a>` : ""}</div>`;
@@ -456,6 +782,7 @@ function viewHome() {
   else if (live.firing) h += `<p class="stamp tight">Demande envoyée à Claude…</p>`;
   else if (mcp && live.canFire && upd && upd.triggerId && fresh && Date.now() - Date.parse(fresh) > ASK_AGAIN_MIN * 6e4) h += `<p class="stamp tight"><button class="linkbtn" type="button" data-act="refresh">Mettre à jour maintenant</button></p>`;
   if (live.note) h += `<p class="note">${esc(live.note)}</p>`;
+  h += hereCard();
   h += sec(`À toi${open ? " · " + open : ""}`, "you", todos.length > 3 ? ["#a-toi", "Tout voir"] : null);
   h += waits.map(waitCard).join("");
   h += todos.length ? todos.slice(0, 3).map((t) => card(t, false)).join("") : waits.length ? "" : `<div class="calm">Rien n'attend ta décision.</div>`;
@@ -473,7 +800,7 @@ function viewHome() {
     .join("")}</ul>`;
   const u = S.machines.usage;
   h += sec("Machines");
-  h += `<ul class="rows">${menuRow("#machines", "Macs et builds", u && u.jobs ? esc(`Un build en cours environ ${about(u.unionMin / u.windowDays)} par jour`) : "Qui fait quoi, et la charge")}</ul>`;
+  h += `<ul class="rows">${menuRow("#machines", "Macs et builds", machinesLine(u))}</ul>`;
   const loose = S.items.filter((i) => i.kind === "idea" && i.project === "general" && i.state === "open");
   if (loose.length) h += sec("Tes idées sans projet") + `<ul class="feed">${loose.sort(byDateDesc).map((i) => feedLine(i, 0, true)).join("")}</ul>`;
   return h;
@@ -511,7 +838,8 @@ function pRoot(p) {
   const waits = waitingNow(pid);
   if (todos.length || waits.length) h += sec("À toi", "you") + waits.map(waitCard).join("") + todos.map((t) => card(t, false)).join("");
   const running = runningNow(pid);
-  if (running.length) h += sec("En cours") + `<ul class="feed">${running.map((w) => workLine(w, false)).join("")}</ul>`;
+  const builds = buildsNow(pid);
+  if (running.length || builds.length) h += sec("En cours") + `<ul class="feed">${running.map((w) => workLine(w, false)).join("")}${builds.map((b) => buildLine(b, false)).join("")}</ul>`;
   const news = of(pid, "news", "deploy");
   h += sec("Nouveau", "", news.length > 3 ? [`#p-${pid}-nouveau`, `Tout voir (${news.length})`] : null);
   h += news.length ? `<ul class="feed">${news.slice(0, 3).map((i) => feedLine(i, since)).join("")}</ul>` : `<p class="muted">Rien de neuf pour l'instant.</p>`;
@@ -807,7 +1135,9 @@ function machineSentence(u) {
 function viewMachines() {
   const u = S.machines.usage;
   const m = S.machines.macs;
-  let h = `<h1>Macs et builds</h1>`;
+  const right = nowBlock();
+  let h = `<h1>Macs et builds</h1>` + right;
+  if (right) h += sec("Cette semaine");
   if (u && u.jobs) {
     const pct = Math.round((100 * u.unionMin) / (u.windowDays * 1440));
     h += `<p class="lead">${esc(machineSentence(u))}</p>`;
@@ -843,7 +1173,7 @@ function viewMachines() {
       const share = Math.round((100 * t.unionMin) / (u.windowDays * 1440));
       return `<span class="meta">Un build en cours ${share < 1 ? "moins de 1" : share}${NB}% du temps · ${esc(about(t.busyMin))} de calcul</span>`;
     };
-    h += `<ul class="feed">${m.macs.map((x) => `<li><span class="mark"></span><span><span class="title strong">${esc(x.name)} <span class="muted" style="font-weight:400">· ${esc(x.model)}</span></span><span class="detail">${esc(x.line)}</span>${load(x)}${x.posts && x.posts.length ? `<span class="meta">Tient : ${esc(x.posts.map((p) => POSTS[p] || p).join(", "))}</span>` : ""}</span></li>`).join("")}</ul>`;
+    h += `<ul class="feed">${m.macs.map((x) => `<li><span class="mark"></span><span><span class="title strong">${esc(x.name)} <span class="muted" style="font-weight:400">· ${esc(x.model)}</span></span><span class="detail">${esc(x.line)}</span>${macLive(x)}${load(x)}${x.posts && x.posts.length ? `<span class="meta">Tient : ${esc(x.posts.map((p) => POSTS[p] || p).join(", "))}</span>` : ""}</span></li>`).join("")}</ul>`;
     if (u && u.jobs) {
       h += `<p class="note">${named.length
         ? (lost ? `${esc(about(lost.busyMin))} de calcul ne sont pas attribuées : ces builds datent d'avant que chaque build porte le nom de son Mac.` : "Chaque build porte le nom de son Mac.")
@@ -852,8 +1182,12 @@ function viewMachines() {
   }
   const rows = [];
   const jobs = S.jobs.filter((j) => j.source === "mac");
-  if (jobs.length) rows.push(menuRow("#machines-taches", "Tâches de fond", esc(`${jobs.length} tâches tournent seules sur tes Macs`)));
+  const bad = badJobs();
+  if (jobs.length) rows.push(menuRow("#machines-taches", "Tâches de fond", bad.length ? `${G.watch}<span>${esc(bad.map((f) => `${plural(f.jobs.bad.length, "en échec", "en échec")} sur ${macName(f.mac) || f.mac}`).join(" · "))}</span>` : esc(`${jobs.length} tâches tournent seules sur tes Macs`)));
   if (rows.length) h += `<ul class="rows" style="margin-top:26px">${rows.join("")}</ul>`;
+  /* Seen from the Claude desktop app, on a Mac: Pulse can be installed there, and that Mac then speaks for itself. */
+  if (desk && !here.app && here.install === "available") h += `<p class="note">Pour le direct, Pulse s'installe sur ce Mac comme une app. <button class="linkbtn" type="button" data-act="install">Installer Pulse sur ce Mac</button></p>`;
+  else if (desk && !here.app && here.install === "installed" && desk.install.open) h += `<p class="note">Pulse est installé sur ce Mac. <button class="linkbtn" type="button" data-act="open-app">Ouvrir l'app Pulse</button></p>`;
   if (u && u.longest && u.longest.length) {
     h += `<details data-k="longest"><summary>Les builds les plus longs</summary><ul class="feed">${u.longest.slice(0, 5).map((j) => `<li><span class="mark"></span><span><span class="title">${esc(j.name)}</span><span class="meta">${esc(dur(j.min))} · ${esc(when(j.at))}</span></span></li>`).join("")}</ul></details>`;
   }
@@ -866,6 +1200,8 @@ function viewMacJobs() {
   const jobs = S.jobs.filter((j) => j.source === "mac");
   let h = `<h1>Tâches de fond</h1><p class="about">Ce qui tourne tout seul sur tes Macs.</p>`;
   if (!jobs.length) return h + `<p class="muted">Aucune tâche connue.</p>`;
+  for (const f of badJobs())
+    h += sec(`En échec sur ${macName(f.mac) || f.mac}`) + `<ul class="feed">${f.jobs.bad.map((x) => `<li><span class="mark">${G.watch}</span><span><span class="title">${esc(x.name)}</span><span class="meta">${esc(x.text)}${iso(f.jobs.at) ? " · vu " + esc(ago(f.jobs.at)) : ""}</span></span></li>`).join("")}</ul>`;
   const groups = new Map();
   for (const j of jobs) {
     const k = j.where || "?";
@@ -877,7 +1213,8 @@ function viewMacJobs() {
     h += sec(/^chaque/i.test(k) ? "Sur chaque Mac" : `Sur ${k}`);
     h += `<ul class="rows">${groups.get(k).sort((x, y) => x.name.localeCompare(y.name)).map(jobRow).join("")}</ul>`;
   }
-  h += `<p class="stamp">Liste tirée du dépôt mac-setup. L'état en direct de chaque tâche n'est pas encore relié.</p>`;
+  const told = liveFeeds().filter((f) => f.jobs && iso(f.jobs.at));
+  h += `<p class="stamp">Liste tirée du dépôt mac-setup. ${told.length ? esc(told.map((f) => `${macName(f.mac) || f.mac} a vérifié ses ${f.jobs.count} tâches ${ago(f.jobs.at)}`).join(". ") + ".") : "L'état en direct de chaque tâche n'est pas encore relié."}</p>`;
   return h;
 }
 
@@ -903,6 +1240,7 @@ function viewSources() {
     ${line("Tâches planifiées de Claude", `Leur horaire, leur dernier passage et leur résultat.${live.ok ? " Horaires lus en direct " + ago(new Date(live.at).toISOString()) + "." : ""}`)}
     ${line("Tes documents Claude", "Les nouveaux documents de chaque projet, avec un point tant que tu ne les as pas ouverts.")}
     ${line("Le dépôt mac-setup", "Tes Macs, ce que chacun tient, et la liste de leurs tâches de fond.")}
+    ${liveFeeds().length ? line("Tes Macs, en direct", `Pulse installé sur ${liveFeeds().map((f) => macName(f.mac) || f.mac).join(" et ")} dit ce qui tourne : builds en cours, runners, tâches de fond. Sans IA, toutes les 30 secondes.`) : ""}
     </ul>`;
   if (upd) h += `<ul class="rows" style="margin-top:14px">${menuRow("#job-" + upd.id, "La mise à jour", esc(upd.schedule || ""))}</ul>`;
   h += sec("Écrit par tes agents et par toi") + `<ul class="feed">
@@ -911,7 +1249,7 @@ function viewSources() {
     </ul>`;
   h += sec("Pas encore relié") + `<ul class="feed">
     ${line("Mails d'alerte d'ionionTV", "Lus à la main pour l'instant. La lecture automatique attend ton accord.")}
-    ${line("État en direct des tâches des Macs", "Pulse connaît leur liste, pas encore ce qui tourne vraiment.")}
+    ${liveFeeds().length ? "" : line("Le direct des Macs", "Prêt : Pulse s'installe comme une app sur un Mac, depuis l'app Claude, et ce Mac dit alors ce qui tourne.")}
     ${line("Tests par domaine", "Santé dit ce que vérifie chaque contrôle. Le détail par fonction de l'app reste à faire.")}
     </ul>`;
   return h;
@@ -1199,6 +1537,8 @@ function summary(r) {
     const n = newCount(p.id);
     out.push(`${p.name}. ${pulse(p.id).text}.${n ? ` ${n > 1 ? n + " nouveautés" : "Une nouveauté"}.` : ""}`);
   }
+  const building = buildsNow().filter((b) => b.state === "running");
+  if (building.length) out.push(`En ce moment, ${building.length > 1 ? building.length + " builds tournent" : "un build tourne"} : ${building.slice(0, 3).map((b) => projectName(b.project) + (onMacs(b).length ? " sur " + onMacs(b).join(" et ") : "")).join(", ")}.`);
   const u = S.machines.usage;
   if (u && u.jobs) out.push(machineSentence(u));
   return out.map(spoken);
@@ -1258,6 +1598,7 @@ function listen(name) {
     }
     loaded.add(name);
     draw();
+    trayNow();
   };
   try {
     db.collection(name).onSnapshot(
@@ -1295,6 +1636,7 @@ async function start() {
   }
   initVoice();
   initLive();
+  initDesk();
   render();
 }
 /* The device's own voice, for when Claude's is not offered here. Same two verbs. */
@@ -1363,6 +1705,10 @@ $("#view").addEventListener("click", (ev) => {
     }
     else if (a === "drop") drop(act.dataset.id);
     else if (a === "refresh") refreshNow();
+    else if (a === "allow") allowHere();
+    else if (a === "perms") managePerms();
+    else if (a === "install") installApp(false);
+    else if (a === "open-app") installApp(true);
     else if (a === "retry") start();
     else if (a === "more-journal") {
       journalMax += 40;
