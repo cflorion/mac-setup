@@ -103,9 +103,14 @@ Every document carries its own `id` (the last part of its path).
     them: `count`, `bad` (name and state of the failing ones), `at`.
   - `github`: `ok` and `at` of that Mac's last reading of GitHub; `errors`:
     what the script could not read (`name`, `runners`, `jobs`, `github`).
+  - `app`: the pace of the window that writes, to check that the feed holds
+    while it is hidden: `since` (when the window loaded), `reads` (readings
+    since then), `hidden` (those made while the window was hidden).
   - Instead of all that, `asks` (`allow`, `denied`, `off`) when the app on
     that Mac may not read it, or `down` (a code) when its reading fails twice
-    in a row. `live/app` carries `asks` for a Mac whose name is not known yet.
+    in a row, with `exit` (the script's exit code) or `why` (the app's own
+    words for a refusal, paths removed). `live/app` carries them for a Mac
+    whose name is not known yet.
   - The page calls a feed silent after seven minutes without a write.
 
 ## Running it by hand

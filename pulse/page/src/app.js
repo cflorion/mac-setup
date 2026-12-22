@@ -382,8 +382,9 @@ function feedTrouble(f) {
     return f.asks === "denied" ? `Tu as refusé à Pulse l'accès à ${name || "un Mac"} : pas de direct.`
       : f.asks === "off" ? `Pas de direct sur ${name || "ce Mac"} : l'app Claude n'y donne pas à Pulse l'accès aux commandes.`
         : `${name || "Un Mac"} attend ton autorisation pour le direct. Ouvre Pulse sur ce Mac.`;
-  if (!f.mac || f.asks) return "";
-  if (f.down && feedAge(f) < 864e5) return `Le direct de ${name || f.mac} est en panne : ${FEED_DOWN[f.down] || "erreur inattendue"}.`;
+  if (f.asks) return "";
+  if (f.down && feedAge(f) < 864e5) return `Le direct ${name || f.mac ? "de " + (name || f.mac) : "d'un Mac"} est en panne : ${FEED_DOWN[f.down] || "erreur inattendue"}.`;
+  if (!f.mac) return "";
   if (feedAge(f) >= FEED_STALE && feedAge(f) < 3 * 864e5) return `${name || f.mac} ne dit plus rien depuis ${dayDiff(D(f.at)) === 0 ? clock(D(f.at)) : when(f.at)}. Ouvre Pulse sur ce Mac.`;
   return "";
 }
@@ -436,7 +437,7 @@ const HERE_EVERY = 30e3;
 const HERE_BEAT = 5 * 6e4;
 const MAC_ID = /^(?!app$)[a-z]{2,12}$/;
 let desk = null;
-const here = { on: false, app: false, perm: "", bar: "", mac: "", home: "", sig: "", wroteAt: 0, error: "", code: "", fails: 0, waits: 0, busy: false, install: "", flagged: "", tray: "" };
+const here = { on: false, app: false, perm: "", bar: "", mac: "", home: "", sig: "", wroteAt: 0, error: "", code: "", fails: 0, waits: 0, busy: false, busyAt: 0, since: "", reads: 0, hid: 0, refused: "", install: "", flagged: "", tray: "" };
 const HERE_WHY = Object.assign({}, FEED_DOWN, { HOME: "dossier personnel inattendu", DB: "l'écriture dans la base de Pulse a échoué" });
 function recall() {
   try {
@@ -454,6 +455,8 @@ function remember(m) {
   }
 }
 const clip = (x, n) => (typeof x === "string" ? x.slice(0, n) : "");
+/* The app's own words for a refusal, kept to mend it from afar: one line, without any path. */
+const calm = (x) => String((x && x.message) || x || "").replace(/(?:~|\/)[^\s"'`:,;)]*\/[^\s"'`:,;)]*/g, "…").replace(/\s+/g, " ").slice(0, 120);
 const whole = (x) => (Number.isFinite(x) && x > 0 ? Math.min(Math.round(x), 999) : 0);
 /* The script's answer, rebuilt field by field: only what the readers show, at the sizes they expect. */
 function cleanFeed(raw) {
@@ -543,23 +546,33 @@ async function readHere() {
     /* no answer to read: told below */
   }
   const feed = cleanFeed(raw);
-  if (!feed) throw new Error(raw && Array.isArray(raw.errors) && raw.errors.includes("name") ? "NAME" : "SCRIPT");
+  if (!feed) {
+    const err = new Error(raw && Array.isArray(raw.errors) && raw.errors.includes("name") ? "NAME" : "SCRIPT");
+    /* the script's exit code tells a missing file from a refused one: a number, never its words */
+    if (out && Number.isInteger(out.code)) err.exit = out.code;
+    throw err;
+  }
+  here.reads += 1;
+  if (document.visibilityState === "hidden") here.hid += 1;
   here.mac = feed.mac;
   remember(feed.mac);
   if (feed.sig && feed.sig === here.sig && Date.now() - here.wroteAt < HERE_BEAT) return;
   try {
-    await db.doc("live/" + feed.mac).set(feed);
+    /* the pace of this window, for whoever checks that the feed holds while it is hidden */
+    await db.doc("live/" + feed.mac).set(Object.assign(feed, { app: { since: here.since, reads: here.reads, hidden: here.hid } }));
   } catch (e) {
     throw new Error("DB");
   }
   here.sig = feed.sig;
   here.wroteAt = Date.now();
   here.flagged = "";
-  if (S.live.app && S.live.app.asks) Promise.resolve(db.doc("live/app").set({ id: "app", v: 1, mac: "", at: feed.at, asks: "" })).catch(() => {});
+  if (S.live.app && (S.live.app.asks || S.live.app.down)) Promise.resolve(db.doc("live/app").set({ id: "app", v: 1, mac: "", at: feed.at, asks: "" })).catch(() => {});
 }
 async function relay() {
-  if (!here.app || here.busy || !db) return;
+  /* a call that never answers must not stop the feed for good: after a minute and a half, start again */
+  if (!here.app || !db || (here.busy && Date.now() - here.busyAt < 9e4)) return;
   here.busy = true;
+  here.busyAt = Date.now();
   const key = () => [here.perm, here.bar, here.code, here.mac, here.waits > 2].join();
   const before = key();
   await readPerms();
@@ -570,17 +583,22 @@ async function relay() {
       here.code = here.error = "";
       here.fails = 0;
     } catch (e) {
-      const code = (String((e && e.message) || "").match(/^[A-Z]{2,}\b/) || ["?"])[0];
+      const said = String((e && e.message) || e || "");
+      const code = (said.match(/^[A-Z]{2,}\b/) || ["?"])[0];
       here.code = code;
       here.error = HERE_WHY[code] || "erreur inattendue";
       here.sig = "";
       here.fails += 1;
-      /* one missed reading is a hiccup; two in a row is worth telling the phone */
-      if (here.fails > 1 && code !== "DB" && (here.mac || recall())) await flag({ down: code });
+      /* One missed reading is a hiccup; two in a row is worth telling the phone, with what helps to mend it:
+         the script's exit code, or the app's own words for a refusal, without any path. */
+      const more = {};
+      if (Number.isInteger(e && e.exit)) more.exit = e.exit;
+      if (!["HOME", "NAME", "SCRIPT", "DB"].includes(code)) more.why = calm(said);
+      if (here.fails > 1 && code !== "DB") await flag(Object.assign({ down: code }, more));
     }
     trayNow();
   } else if (here.perm === "prompt" || here.perm === "denied") {
-    await flag({ asks: here.perm === "denied" ? "denied" : "allow" });
+    await flag(Object.assign({ asks: here.perm === "denied" ? "denied" : "allow" }, here.refused ? { why: here.refused } : {}));
   } else {
     /* "unavailable" can mean "not known yet" while the app signs in: after a minute, it is the answer */
     here.waits += 1;
@@ -611,6 +629,7 @@ async function initDesk() {
   }
   if (desk.fs && desk.childProcess && desk.permissions) {
     here.app = true;
+    here.since = new Date().toISOString();
     try {
       Promise.resolve(desk.app.dock.setIcon(iconPng(256, "#ffffff", "#000000"))).catch(() => {});
     } catch (e) {
@@ -630,11 +649,20 @@ async function relayNow() {
 /* Your click is what lets Claude ask: its own dialog says what the access covers. */
 async function allowHere() {
   if (!here.app) return;
+  let said = "";
   try {
     await desk.permissions.request(["full-access", "menu-bar"]);
   } catch (e) {
-    /* refused or not possible now: the card says which */
+    said = calm(e) || "?";
+    try {
+      /* the menu bar item is a comfort; the reading is what matters */
+      await desk.permissions.request(["full-access"]);
+      said = "";
+    } catch (e2) {
+      said = calm(e2) || said;
+    }
   }
+  here.refused = said;
   await relayNow();
 }
 async function managePerms() {
@@ -665,7 +693,7 @@ function hereCard() {
   if (here.perm === "prompt")
     return `<article class="card wait here"><div class="tag">${esc(name || "Ce Mac")} · Le direct</div><h3>Laisser Pulse dire ce qui tourne sur ce Mac</h3>
       <p class="ctx">Pulse lancera une seule commande, toujours la même, toutes les 30 secondes : le relevé du dépôt mac-setup. Elle lit les builds en cours, les runners et les tâches de fond, et ne change rien. Claude redemande cet accord à chaque nouvelle version de la page.</p>
-      <div class="opts"><button class="opt" type="button" data-act="allow">Autoriser</button></div></article>`;
+      <div class="opts"><button class="opt" type="button" data-act="allow">Autoriser</button></div>${here.refused ? `<p class="small muted" style="margin:10px 0 0">Claude n'a pas ouvert sa demande d'accès. Réessaie.</p>` : ""}</article>`;
   if (here.perm === "denied") return `<p class="note">Tu as refusé à Pulse l'accès à ce Mac : pas de direct ici. <button class="linkbtn" type="button" data-act="perms">Ouvrir les autorisations</button></p>`;
   return here.waits > 2 ? `<p class="note">Ici, l'app Claude ne donne pas à Pulse l'accès aux commandes de ce Mac : pas de direct. C'est un réglage de l'app ou du compte.</p>` : "";
 }
