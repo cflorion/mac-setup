@@ -65,6 +65,16 @@ its window, without macOS native fullscreen (no extra Spaces). Bindings live in
 
 ---
 
+## CleanShot X
+
+| Shortcut | Action |
+|---|---|
+| Hyper+X | Capture history (double-click a capture to annotate it) |
+
+> Every screenshot goes straight to the clipboard, without an overlay (`make cleanshot`).
+
+---
+
 ## Raycast
 
 | Shortcut | Action |
