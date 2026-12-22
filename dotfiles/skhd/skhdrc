@@ -19,7 +19,8 @@ cmd + ctrl + alt + shift - n : app-fullscreen com.apple.Notes
 cmd + ctrl + alt + shift - f : app-fullscreen com.apple.finder
 
 # CleanShot X capture history, to annotate a screenshot afterwards (each one goes
-# straight to the clipboard, without an overlay: cleanshot.sh).
+# straight to the clipboard, without an overlay: cleanshot.sh). CleanShot asks once
+# to allow commands from other apps.
 cmd + ctrl + alt + shift - x : open "cleanshot://open-history"
 
 # Raycast commands, opened by deeplink so no hotkey lives in Raycast's settings.
