@@ -26,6 +26,12 @@ each document holds: read it first. The artifact's slug is in your prompt.
 
 ## Steps
 
+0. **Newest procedure.** This checkout may be days old. Before anything
+   else run `git fetch origin main && git checkout --detach FETCH_HEAD`. If
+   `pulse/REFRESH.md` is not in it, fetch the branch your prompt names the
+   same way. Then read this file and `README.md` again: what follows may
+   have changed since you last read it.
+
 1. **Repositories.** This repo is attached. Attach the others named in
    `projects.json` with `mcp__claude-code-remote__add_repo` (load a deferred
    tool with ToolSearch before calling it). A repo that cannot be attached is
@@ -98,6 +104,20 @@ each document holds: read it first. The artifact's slug is in your prompt.
    subject into one line. Skip refactoring, tests, formatting,
    documentation, dependency bumps, and whatever the digest's "news already
    written" covers. No line is better than a vague one.
+
+   A line says the new state of things as the user meets it, in one full
+   sentence of about a dozen words, in the present tense. Not what was done
+   to the code. From this repository's own history:
+
+   - `feat(tests): try the whole installation in a virtual Mac (make
+     vm-test)` gives « L'installation complète se teste seule dans un Mac
+     virtuel ».
+   - Five `chore(posts): … moves from mac-old to mac-gloss` give one line:
+     « Gloss a repris les builds, la publication, les TPE, les BOOX et les
+     runners d'ionionTV ».
+   - `fix(skhd): remind Accessibility only while skhd is not running` and
+     `feat(brew): gnupg, which signs the Linux package feeds` give no line:
+     nobody would notice.
 
    `/home/user/pulse-extra/items__news-<project>-<yyyymmdd>-<slug>.json`:
 
