@@ -28,4 +28,8 @@ else
 fi
 chmod 600 "$DEST"
 echo "  msga settings applied (custom e-ink theme, large font, no emoji animation)."
-"$REPO_DIR/manual-step.sh" "msga is not notarized: on its first launch, allow it in System Settings > Privacy & Security > Open Anyway"
+# macOS sets bit 0x40 of the quarantine mark once the person has allowed the app.
+mark="$(xattr -p com.apple.quarantine /Applications/msga.app 2>/dev/null | cut -d';' -f1 || true)"
+if [[ -n "$mark" ]] && (( (16#$mark & 16#40) == 0 )); then
+    "$REPO_DIR/manual-step.sh" "msga is not notarized: on its first launch, allow it in System Settings > Privacy & Security > Open Anyway"
+fi
