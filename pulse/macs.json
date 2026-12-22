@@ -1,0 +1,5 @@
+[
+  {"id": "gloss", "name": "Gloss", "model": "M5 Pro", "line": "Le Mac principal de la maison"},
+  {"id": "retro", "name": "Retro", "model": "M1 Max", "line": "Le renfort, encore appelé Old jusqu'à sa réinstallation"},
+  {"id": "mat", "name": "Mat", "model": "M5 Pro, écran mat", "line": "Le Mac de voyage"}
+]

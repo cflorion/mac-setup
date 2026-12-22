@@ -1,0 +1,80 @@
+# Pulse
+
+Pulse is the page Florion opens to take the pulse of his projects without
+reading agent conversations: what waits for him, what changed, what is
+planned, what broke, how the builds and the Macs are doing, how each process
+works. One page for every project, read on the phone, in French.
+
+It is a private Claude artifact with its own database. Its address is not
+written here (this repo is public): it is in the prompt of the scheduled task
+that refreshes it and in the `pulse` skill of Florion's account.
+
+## Who writes what
+
+| Source | Writes | How |
+| --- | --- | --- |
+| `collect.py` | builds, checks, durations, deploys, scheduled workflows, Mac load, the Macs and their background jobs | no AI: `gh api` and this repo's files |
+| the refresh session | cloud scheduled tasks and their last run, plain release notes from recent commits, new documents | follows `REFRESH.md`, a few times a day |
+| agents at work | what they changed, what they decided, what they put off, what they need from Florion | the `pulse` skill, at the start and the end of a task |
+| Florion | answers to the cards, ideas | in the page |
+
+Rules the page relies on: at most three cards wait for Florion at a time, one
+line is one sentence, nothing runs without leaving a line, and a number shown
+is a number measured.
+
+## Documents
+
+Every document carries its own `id` (the last part of its path).
+
+- `projects/{pid}`: `name`, `order`, `about`. Project ids: the `id` of
+  `projects.json`.
+- `items/{id}`: one line of the journal. `project`, `kind`, `title` (one
+  French sentence), `at` (ISO time), `state`, and optionally `detail` (one or
+  two sentences), `why`, `source`, `link`.
+  - `kind: "todo"`: a card for Florion. `ask` is `décider`, `faire`, `tester`
+    or `répondre`; `options` are the buttons (three at most). The page sets
+    `state: "answered"`, `answer`, `answeredAt`; the agent that acts on the
+    answer sets `ackAt`.
+  - `news`, `deploy`: what changed for a user of the project.
+  - `decision`: what was settled (`why` says why).
+  - `later`, `idea`: put off, or thought of (`remind` says when to bring it
+    back).
+  - `incident`: something broke; `state` is `open` until it is fixed.
+  - `doc`: a document or a mock-up an agent made; `link`, `docType`, `unread`.
+- `jobs/{id}`: something that runs by itself. `project`, `source` (`cloud`,
+  `github` or `mac`), `name`, `what`, `where`, `schedule` (French words),
+  `nextAt`, `last` (`at`, `ok`, `min`, `text`, `url`), `history`, `onFail`.
+- `health/{pid}`: `level` (`alert`, `watch`, `ok`, `none`), `headline`,
+  `failing`, `workflows` (success rate, median duration, daily series),
+  `days`, `deploys`.
+- `machines/usage`, `machines/macs`: self-hosted runner load over seven days,
+  and which Mac holds which post (`posts.txt`).
+- `processes/{id}`: how something works, as numbered steps; a step may carry
+  a `weak` remark.
+- `work/{id}`: what an agent is doing now. `project`, `title`, `by`,
+  `startedAt`, `state` (`running`, `done`), `endedAt`, `result`.
+- `seen/*`: written by the page (what Florion has opened).
+
+## Running it by hand
+
+```sh
+python3 pulse/collect.py --out ~/pulse-out          # about two minutes
+python3 pulse/plan.py --out ~/pulse-out --listing health=… --listing jobs=… --listing machines=…
+```
+
+`collect.py` needs `gh` signed in with read access to the repos of
+`projects.json`. `plan.py` pairs each document with the version the database
+holds (a write to an existing document is refused without it) and writes the
+`files` argument of each write call.
+
+## Load per Mac
+
+A runner-pool runner is named `<role>-<group>-<slot>-<time>-<mac>`, so every
+job says which Mac ran it and `machines/usage` can split the load. Jobs run
+before that suffix existed count as `inconnu`.
+
+## Not there yet
+
+- The live state of the Macs' background jobs (the list comes from this repo).
+- Tests shown by domain.
+- Agents that are not Claude sessions writing to Pulse.

@@ -1,0 +1,28 @@
+{
+  "timezone": "Europe/Paris",
+  "projects": [
+    {
+      "id": "kissmail",
+      "repo": "kissapps-studio/kissmail",
+      "branch": "main",
+      "main_workflow": "KissMail"
+    },
+    {
+      "id": "popina-pay",
+      "repo": "cflorion/popina-payment-terminal",
+      "branch": "main",
+      "main_workflow": "Tests"
+    },
+    {
+      "id": "ioniontv",
+      "repo": "cflorion/ioniontv",
+      "branch": "main",
+      "main_workflow": "Validate ionionTV"
+    },
+    {
+      "id": "mac-setup",
+      "repo": "cflorion/mac-setup",
+      "branch": "main"
+    }
+  ]
+}
