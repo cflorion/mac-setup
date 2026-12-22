@@ -109,9 +109,13 @@ actions_url() {
   esac
 }
 
-# Runner names are ROLE-ID-N-TIMESTAMP; a slot is ROLE-ID-N.
+# Runner names are ROLE-ID-N-TIMESTAMP[-MAC]; a slot is ROLE-ID-N. The Mac at
+# the end is what tells, in a job's record on GitHub, which Mac ran it: both
+# home Macs can have the same role (read by pulse/collect.py).
 slot_of() {
-  printf '%s' "${1%-*}"
+  local name=$1
+  case "$name" in *-old | *-retro | *-gloss | *-mat) name=${name%-*} ;; esac
+  printf '%s' "${name%-*}"
 }
 
 # Succeeds when the Mac that takes builds first has an idle runner for these
@@ -196,6 +200,7 @@ slot_loop() {
       continue
     fi
     name="${slot}-$(date +%s)"
+    case "$machine" in old | retro | gloss | mat) name+="-$machine" ;; esac
     if ! response=$(gh api -X POST "$base/generate-jitconfig" -f "name=$name" \
       -F runner_group_id=1 -f work_folder=_work "${args[@]}" 2>&1); then
       log "$slot: GitHub refused the registration: ${response//$'\n'/ }"
