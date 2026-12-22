@@ -183,6 +183,7 @@ def health_doc(project: dict, runs: list[dict], now: datetime, tz: ZoneInfo, day
             })
         workflows.append({
             "name": name,
+            "file": last["path"],
             "kind": kind,
             "runs": len(finished),
             "ok": len(ok),

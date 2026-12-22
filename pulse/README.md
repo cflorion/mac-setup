@@ -14,7 +14,7 @@ that refreshes it and in the `pulse` skill of Florion's account.
 | Source | Writes | How |
 | --- | --- | --- |
 | `collect.py` | builds, checks, durations, deploys, scheduled workflows, Mac load, the Macs and their background jobs | no AI: `gh api` and this repo's files |
-| the refresh session | cloud scheduled tasks and their last run, plain release notes from recent commits, new documents | follows `REFRESH.md`, a few times a day |
+| the refresh session | cloud scheduled tasks and their last run, plain release notes from recent commits, what a new check verifies, new documents | follows `REFRESH.md`, a few times a day |
 | agents at work | what they changed, what they decided, what they put off, what they need from Florion | the `pulse` skill, at the start and the end of a task |
 | Florion | answers to the cards, ideas | in the page |
 
@@ -36,8 +36,8 @@ Every document carries its own `id` (the last part of its path).
 
 - `projects/{pid}`: `name`, `order`, `about`, and `checks`: what each
   automatic check verifies, as `{name, what}` with the workflow's name and one
-  French sentence. Written by hand; a refresh never touches it. Project ids:
-  the `id` of `projects.json`.
+  French sentence. A refresh adds the sentence of a check that has none and
+  never rewrites one. Project ids: the `id` of `projects.json`.
 - `items/{id}`: one line of the journal. `project`, `kind`, `title` (one
   French sentence), `at` (ISO time), `state`, and optionally `detail` (one or
   two sentences), `why`, `source`, `link`.

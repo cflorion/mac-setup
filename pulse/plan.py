@@ -17,10 +17,11 @@ writes DIR/plan-1.json, plan-2.json... Each file is the `files` argument of
 one write call (50 documents at most). With --digest it also prints what the
 database already says, so that nothing is written twice.
 
-Two things are done here so that no agent has to: a scheduled task's new run
-is added to its history (the ten latest are kept), and meta/refresh remembers,
-per project, the newest commit already turned into release notes. That mark
-moves only with --news-done.
+Three things are done here so that no agent has to: a scheduled task's new
+run is added to its history (the ten latest are kept); meta/refresh remembers,
+per project, the newest commit already turned into release notes (that mark
+moves only with --news-done); and a new sentence on what a check verifies
+joins the ones a project already holds, without changing any of them.
 """
 from __future__ import annotations
 
@@ -67,11 +68,35 @@ def news_marks(listings: dict[str, dict[str, dict]]) -> dict[str, str]:
     return dict(marks) if isinstance(marks, dict) else {}
 
 
-def digest(listings: dict[str, dict[str, dict]], commits: dict[str, list[dict]]) -> str:
+def described(listings: dict[str, dict[str, dict]], pid: str) -> list[dict]:
+    """The sentences a project's document already holds on what its checks verify."""
+    data = (listings.get("projects", {}).get(pid) or {}).get("data") or {}
+    return [c for c in data.get("checks") or [] if isinstance(c, dict) and c.get("name") and c.get("what")]
+
+
+def undescribed(out: Path, listings: dict[str, dict[str, dict]]) -> dict[str, list[dict]]:
+    """Per project, the collected checks that no sentence describes yet."""
+    if "projects" not in listings:
+        return {}
+    found = {}
+    for file in sorted(out.glob("health__*.json")):
+        try:
+            health = json.loads(file.read_text())
+        except ValueError:
+            continue
+        pid = file.stem[len("health__"):]
+        said = {c["name"] for c in described(listings, pid)}
+        rows = [w for w in (health.get("workflows") or []) if isinstance(w, dict) and w.get("name") and w["name"] not in said]
+        if rows and pid in listings["projects"]:
+            found[pid] = rows
+    return found
+
+
+def digest(listings: dict[str, dict[str, dict]], commits: dict[str, list[dict]], bare: dict[str, list[dict]]) -> str:
     """What is already written, in a few lines per project."""
     items = [row.get("data") or {} for row in listings.get("items", {}).values()]
     marks = news_marks(listings)
-    projects = sorted({i.get("project", "?") for i in items} | set(commits))
+    projects = sorted({i.get("project", "?") for i in items} | set(commits) | set(bare))
     out = []
     for pid in projects:
         mine = [i for i in items if i.get("project") == pid]
@@ -95,6 +120,9 @@ def digest(listings: dict[str, dict[str, dict]], commits: dict[str, list[dict]])
         if ideas:
             out.append("ideas:")
             out += [f"  - [{i.get('id')}] {i.get('title', '')}" for i in ideas]
+        if bare.get(pid):
+            out.append("checks with no sentence yet:")
+            out += [f"  - {w['name']} ({w.get('file') or 'workflow file not known'})" for w in bare[pid]]
     docs = [i for i in items if i.get("kind") == "doc"]
     out.append(f"## documents listed: {len(docs)}")
     out.append("  " + " ".join(sorted(i.get("id", "")[4:] for i in docs)))
@@ -125,7 +153,7 @@ def main() -> int:
     out = Path(args.out)
     commits = read_commits(out)
     if args.digest:
-        print(digest(listings, commits))
+        print(digest(listings, commits, undescribed(out, listings)))
 
     writes = []
     manifest = out / "manifest.json"
@@ -139,6 +167,19 @@ def main() -> int:
                 print(f"skipped {file.name}: not a JSON object", file=sys.stderr)
                 continue
             before = json.dumps(data, sort_keys=True)
+            if collection == "projects":
+                # Only the sentences on checks are written here, and only the missing ones. A merge
+                # replaces a list whole, so the sentences already written go back with the new ones.
+                if "projects" in listings and doc_id not in listings["projects"]:
+                    print(f"skipped {file.name}: no such project", file=sys.stderr)
+                    continue
+                known = described(listings, doc_id)
+                said = {c["name"] for c in known}
+                fresh = [c for c in data.get("checks") or []
+                         if isinstance(c, dict) and c.get("name") and c.get("what") and c["name"] not in said]
+                if not fresh:
+                    continue
+                data = {"checks": known + [{"name": c["name"], "what": c["what"], "by": c.get("by") or "refresh"} for c in fresh]}
             data["id"] = doc_id
             if collection == "jobs" and isinstance(data.get("last"), dict) and data["last"].get("at"):
                 # A new run joins the history; the same run seen again replaces its entry.
