@@ -76,7 +76,8 @@ each document holds: read it first. The artifact's slug is in your prompt.
     "last": {"at": "…", "ok": true, "min": 22, "text": ""}}
    ```
 
-   `state` is `off` for a paused task. Leave `last` out when the task never
+   `state` is `off` for a paused task; a paused task the digest does not
+   know is left out. Leave `last` out when the task never
    ran or when `fired_at` is the time the digest already shows. `last.ok` is
    true only when the run's status says it succeeded; `min` is the minutes
    between `fired_at` and `finished_at`. `last.text` is the run's outcome in
@@ -123,17 +124,18 @@ each document holds: read it first. The artifact's slug is in your prompt.
    Leave out Pulse itself and every artifact that is not plainly about a
    project: personal documents never go in Pulse.
 
-7. **Record this run.** The task that runs this procedure is the one named
-   "Mise à jour de Pulse" in step 4's list. Write
+7. **Record this run.** The task that runs this procedure is the enabled one
+   named "Mise à jour de Pulse" in step 4's list. Write
    `/home/user/pulse-extra/jobs__cloud-mise-a-jour-de-pulse.json`:
 
    ```json
-   {"nextAt": "<its next_run_at>", "state": "on",
+   {"triggerId": "<its id>", "nextAt": "<its next_run_at>", "state": "on",
     "last": {"at": "<now, UTC, ISO>", "ok": true, "min": 6, "text": "Tout est à jour."}}
    ```
 
    `min` is how long this run took so far. When a step failed, `ok` is false
-   and `text` names it in one French sentence.
+   and `text` names it in one French sentence. If its schedule is not the
+   one the document's `schedule` says, add `schedule` in French words.
 
 8. **Write.** Run step 3's `plan.py` command again, without `--digest` and
    with `--extra /home/user/pulse-extra --news-done` (leave `--news-done`

@@ -18,6 +18,14 @@ that refreshes it and in the `pulse` skill of Florion's account.
 | agents at work | what they changed, what they decided, what they put off, what they need from Florion | the `pulse` skill, at the start and the end of a task |
 | Florion | answers to the cards, ideas | in the page |
 
+The refresh is one scheduled task, "Mise à jour de Pulse", three times a day.
+It always wakes the same thread of the Mac Setup project, which stays
+resolved, so no thread is opened per run. The thread was opened by hand on
+purpose: a thread started by a scheduled task is deleted with that task. A
+run is a short Claude session on Florion's subscription (about three
+minutes), which is why it does not run every hour. When no run has passed for
+more than thirteen hours, the page says so on its first line.
+
 Rules the page relies on: at most three cards wait for Florion at a time, one
 line is one sentence, nothing runs without leaving a line, and a number shown
 is a number measured.
