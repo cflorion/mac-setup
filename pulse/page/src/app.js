@@ -135,6 +135,8 @@ function cronNext(expr, after) {
 function nextRun(j) {
   if (!j.nextAt) return null;
   const now = new Date();
+  const lv = liveOf(j);
+  if (lv && lv.nextAt && !lv.paused) return { at: D(lv.nextAt), approx: false };
   const approx = !!j.nextIsEstimate;
   let at = D(j.nextAt);
   if (at < now && Array.isArray(j.cron) && j.cron.length && !(approx && dayDiff(at, now) === 0)) {
@@ -245,6 +247,103 @@ function freshest() {
   return times.length ? times[times.length - 1] : null;
 }
 
+/* -------------------------------------------------------------------- live */
+/* The cloud scheduled tasks, read straight from Claude once you have allowed it (your first tap on "Mettre à jour").
+   Only hours and states are kept: a task's instructions never enter the page. Matched to `jobs` by `triggerId`. */
+const REMOTE = "Claude Code Remote";
+const UPDATE_JOB = "cloud-mise-a-jour-de-pulse";
+const ASK_AGAIN_MIN = 10;
+let mcp = null;
+const live = { canList: false, canFire: false, watching: false, ok: false, at: 0, byId: {}, firing: false, note: "" };
+const iso = (x) => (typeof x === "string" && !Number.isNaN(Date.parse(x)) ? x : "");
+function onTriggers(ev) {
+  if (!ev || ev.type !== "data") {
+    /* a refusal takes the live hours away; a passing failure keeps the last ones on screen */
+    const code = ev && ev.error && ev.error.code;
+    if (["not_granted", "consent_required", "not_in_manifest", "blocked_by_policy", "server_not_connected", "needs_reauth", "user_changed"].includes(code)) {
+      live.ok = false;
+      live.byId = {};
+      draw();
+    }
+    return;
+  }
+  let p = ev.result && ev.result.payload;
+  if (typeof p === "string") {
+    try {
+      p = JSON.parse(p);
+    } catch (e) {
+      p = null;
+    }
+  }
+  const byId = {};
+  for (const t of (p && Array.isArray(p.data) ? p.data : [])) {
+    if (!t || typeof t.id !== "string") continue;
+    byId[t.id] = { nextAt: iso(t.next_run_at), firedAt: iso(t.last_fired_at), paused: t.enabled === false };
+  }
+  live.byId = byId;
+  live.ok = true;
+  live.at = (ev.result.cache && ev.result.cache.storedAt) || Date.now();
+  draw();
+}
+function watchTriggers() {
+  if (!mcp || live.watching || !live.canList) return;
+  live.watching = true;
+  try {
+    mcp.watchTool(REMOTE, "list_triggers", { all_in_account: true, recurring: true, limit: 50 }, onTriggers, { refetchInterval: 120000 });
+  } catch (e) {
+    live.watching = false;
+  }
+}
+async function initLive() {
+  try {
+    mcp = await window.claude.use("mcp");
+  } catch (e) {
+    mcp = null;
+  }
+  if (!mcp) return;
+  try {
+    const info = ((await mcp.listTools(REMOTE)).servers || []).find((x) => x.server === REMOTE);
+    const names = new Set(((info && info.tools) || []).map((t) => t.name));
+    live.canList = names.has("list_triggers");
+    live.canFire = names.has("fire_trigger");
+    /* never ask at load: the question comes with your first tap on "Mettre à jour" */
+    if (info && info.authStatus === "connected") watchTriggers();
+  } catch (e) {
+    /* no live hours here: the page keeps what the last update wrote */
+  }
+  draw();
+}
+const liveOf = (j) => (live.ok && j && j.triggerId && live.byId[j.triggerId]) || null;
+const askedAt = () => Math.max(Date.parse((S.seen["refresh-asked"] || {}).at || "") || 0, live.askedAt || 0);
+/* An update was asked for and its figures are not there yet. */
+function updatePending() {
+  const asked = askedAt();
+  const fresh = Date.parse(freshest() || "") || 0;
+  return asked > fresh && Date.now() - asked < ASK_AGAIN_MIN * 6e4 ? asked : 0;
+}
+async function refreshNow() {
+  const job = S.jobs.find((x) => x.id === UPDATE_JOB);
+  if (!mcp || !job || !job.triggerId || live.firing || updatePending()) return;
+  live.firing = true;
+  live.note = "";
+  render();
+  try {
+    await mcp.callTool(REMOTE, "fire_trigger", { trigger_id: job.triggerId }, { cache: false });
+    live.askedAt = Date.now();
+    markSeen("refresh-asked");
+    watchTriggers();
+  } catch (e) {
+    const code = e && e.code;
+    live.note = ["server_not_connected", "needs_reauth", "selection_required"].includes(code)
+      ? "Claude Code n'est pas relié ici. Regarde dans les réglages de Claude, Connecteurs."
+      : ["not_granted", "consent_required", "approval_required", "blocked_by_policy", "not_in_manifest", "cancelled"].includes(code)
+        ? "Pulse n'a pas reçu le droit de lancer la mise à jour."
+        : "La mise à jour n'a pas pu être lancée. Réessaie dans un moment.";
+  }
+  live.firing = false;
+  render();
+}
+
 /* ------------------------------------------------------------------ pieces */
 const sec = (label, cls, link) =>
   `<div class="sec${cls ? " " + cls : ""}"><span>${esc(label)}</span>${link ? `<a href="${esc(link[0])}">${esc(link[1])}</a>` : ""}</div>`;
@@ -280,7 +379,7 @@ function waitCard(w) {
   const link = httpsLink(w.link);
   return `<article class="card wait"><div class="tag">${esc(projectName(w.project))} · Un agent t'attend</div><h3>${esc(w.waiting || w.title)}</h3>
     ${w.waiting && w.title ? `<p class="ctx">${esc(w.title)}</p>` : ""}
-    <div class="muted small" style="margin-top:8px">Il attend depuis ${esc(sinceText)}. Réponds-lui dans sa conversation.</div>
+    <div class="muted small" style="margin-top:8px">Il attend depuis ${esc(sinceText)}. Réponds-lui dans sa conversation${w.thread && w.thread !== w.title ? ` « ${esc(w.thread)} »` : ""}.</div>
     <div class="acts">${link ? `<a class="linkbtn" href="${esc(link)}" target="_blank" rel="noopener">Ouvrir la conversation</a>` : ""}<button class="linkbtn" type="button" data-act="drop" data-id="${esc(w.id)}">Retirer de la liste</button></div></article>`;
 }
 /* One thing in progress: what, which step, and how long ago the agent last gave a sign of life. */
@@ -352,6 +451,11 @@ function viewHome() {
   let h = `<p class="stamp">${esc(cap(DAYS[now.getDay()]))} ${esc(shortDate(now))}${
     !fresh ? "" : stale ? ` · <a class="late" href="${upd ? "#job-" + esc(upd.id) : "#sources"}">${G.watch}plus mis à jour depuis ${esc(ago(fresh).replace(/^il y a\s/, ""))}</a>` : ` · mis à jour ${esc(ago(fresh))}`
   }</p>`;
+  const pending = updatePending();
+  if (pending) h += `<p class="stamp tight">Mise à jour demandée à ${esc(clock(new Date(pending)))}. Les chiffres arrivent dans trois minutes environ.</p>`;
+  else if (live.firing) h += `<p class="stamp tight">Demande envoyée à Claude…</p>`;
+  else if (mcp && live.canFire && upd && upd.triggerId && fresh && Date.now() - Date.parse(fresh) > ASK_AGAIN_MIN * 6e4) h += `<p class="stamp tight"><button class="linkbtn" type="button" data-act="refresh">Mettre à jour maintenant</button></p>`;
+  if (live.note) h += `<p class="note">${esc(live.note)}</p>`;
   h += sec(`À toi${open ? " · " + open : ""}`, "you", todos.length > 3 ? ["#a-toi", "Tout voir"] : null);
   h += waits.map(waitCard).join("");
   h += todos.length ? todos.slice(0, 3).map((t) => card(t, false)).join("") : waits.length ? "" : `<div class="calm">Rien n'attend ta décision.</div>`;
@@ -664,8 +768,10 @@ function viewJob(r) {
   if (!j) return notFound();
   const fact = (k, strong, sub) => `<div><dt>${esc(k)}</dt><dd>${strong ? `<strong>${strong}</strong>` : ""}${sub ? `<span>${sub}</span>` : ""}</dd></div>`;
   let h = `<h1>${esc(jobName(j))}</h1>${j.what ? `<p class="lead">${esc(j.what)}</p>` : ""}<dl class="facts">`;
+  const lv = liveOf(j);
   const next = nextRun(j);
-  if (next) h += fact("Prochain", esc(cap(nextWords(next.at, next.approx))), esc(next.approx ? "Estimation, d'après les passages précédents." : inWords(next.at)));
+  if (lv && lv.paused) h += fact("Prochain", "En pause", "Cette tâche est arrêtée pour l'instant.");
+  else if (next) h += fact("Prochain", esc(cap(nextWords(next.at, next.approx))), esc(next.approx ? "Estimation, d'après les passages précédents." : [inWords(next.at), lv ? `Lu en direct ${ago(new Date(live.at).toISOString())}.` : ""].filter(Boolean).join(" ")));
   // GitHub can start a schedule hours after its hour: say so, or the last run seems to contradict the rhythm
   const late = j.lateMin >= 90 ? Math.round(j.lateMin / 60) * 60 : j.lateMin;
   h += fact("Rythme", esc(cap(j.schedule || "?")), late ? esc(`GitHub le lance environ ${dur(late)} après l'heure prévue.`) : "");
@@ -673,6 +779,8 @@ function viewJob(r) {
   if (j.last) {
     const sub = [j.last.min != null ? `Durée : ${dur(j.last.min)}.` : "", j.last.text || ""].filter(Boolean).join(" ");
     h += fact("Dernier", `${j.last.ok ? G.yes : G.no} ${esc(j.last.ok ? "Réussi" : "Échec")} ${esc(whenTime(j.last.at))}`, esc(sub));
+    /* it ran since the last update: its result is not known yet */
+    if (lv && lv.firedAt && Date.parse(lv.firedAt) - Date.parse(j.last.at) > 5 * 6e4) h += fact("Depuis", esc(`Relancée ${whenTime(lv.firedAt)}`), "Son résultat arrive avec la prochaine mise à jour.");
   } else if (j.source === "mac") {
     h += fact("Dernier", "Pas encore relié", "Pulse connaît cette tâche par le dépôt mac-setup. Son état en direct n'est pas encore relié.");
   }
@@ -792,7 +900,7 @@ function viewSources() {
     <p class="about">Pulse ne devine rien. Chaque ligne vient d'une source que tu peux vérifier.</p>`;
   h += sec("Relevé tout seul") + `<ul class="feed">
     ${line("GitHub", `Builds, vérifications, durées, mises en ligne${fresh ? ". Dernier relevé " + ago(fresh) : ""}.`)}
-    ${line("Tâches planifiées de Claude", "Leur horaire, leur dernier passage et leur résultat.")}
+    ${line("Tâches planifiées de Claude", `Leur horaire, leur dernier passage et leur résultat.${live.ok ? " Horaires lus en direct " + ago(new Date(live.at).toISOString()) + "." : ""}`)}
     ${line("Tes documents Claude", "Les nouveaux documents de chaque projet, avec un point tant que tu ne les as pas ouverts.")}
     ${line("Le dépôt mac-setup", "Tes Macs, ce que chacun tient, et la liste de leurs tâches de fond.")}
     </ul>`;
@@ -1186,6 +1294,7 @@ async function start() {
     COLLECTIONS.forEach(listen);
   }
   initVoice();
+  initLive();
   render();
 }
 /* The device's own voice, for when Claude's is not offered here. Same two verbs. */
@@ -1253,6 +1362,7 @@ $("#view").addEventListener("click", (ev) => {
       render();
     }
     else if (a === "drop") drop(act.dataset.id);
+    else if (a === "refresh") refreshNow();
     else if (a === "retry") start();
     else if (a === "more-journal") {
       journalMax += 40;

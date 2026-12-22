@@ -112,6 +112,7 @@ h1 { font-size: var(--t-title); line-height: 1.1; margin: 22px 0 4px; letter-spa
 .about { color: var(--ink-quiet); margin: 0 0 6px; font-size: var(--t-small); }
 .stamp { color: var(--ink-quiet); font-size: var(--t-small); margin: 18px 0 0; }
 .stamp a { text-decoration: underline; text-underline-offset: 3px; }
+.stamp.tight { margin-top: 2px; }
 .sec {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
   margin: 30px 0 8px;

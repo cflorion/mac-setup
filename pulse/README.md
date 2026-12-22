@@ -112,6 +112,20 @@ answer to a card, an idea, what was seen, a line removed. What is on screen
 is painted again only when its text changes; ages ("actif il y a 3 min") move
 once a minute.
 
+## What the page reads live
+
+Once Florion has allowed it (the question comes with his first tap on "Mettre
+à jour maintenant", never when the page opens), the page asks Claude itself
+for the cloud scheduled tasks, every two minutes while it is on screen, and
+lays what it gets over the `jobs` documents that carry the same `triggerId`:
+the next run, a pause, a run started since the last refresh. It keeps hours
+and states only, never a task's instructions, and writes none of it to the
+database. The button fires the "Mise à jour de Pulse" task, found through its
+`jobs` document, and writes `seen/refresh-asked` so that a second tap within
+ten minutes does nothing. The artifact declares the `mcp` capability for the
+`Claude Code Remote` connector with two tools, `list_triggers` and
+`fire_trigger`: add a tool there before the page calls it.
+
 ## Load per Mac
 
 A runner-pool runner is named `<role>-<group>-<slot>-<time>-<mac>`, so every
