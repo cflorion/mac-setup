@@ -27,6 +27,8 @@ while read -r kind name; do
   short="${name##*/}"
   if [[ "$kind" == brew ]]; then list="$formulae"; else list="$casks"; fi
   grep -qxF "$short" <<<"$list" && continue
+  # "python" is another name of the latest python@3.x: brew itself knows.
+  [[ "$kind" == brew ]] && brew list --formula "$name" >/dev/null 2>&1 && continue
   echo "  $kind $name"
   missing=$((missing + 1))
 done < <(sed -nE 's/^(brew|cask) "([^"]+)".*/\1 \2/p' Brewfile)
