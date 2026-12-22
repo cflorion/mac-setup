@@ -223,9 +223,7 @@ skhd: link
 	@launchctl bootout gui/$$(id -u)/com.user.flashspace 2>/dev/null || true
 	@/bin/rm -f "$(HOME)/Library/LaunchAgents/com.user.flashspace.plist"
 	@osascript -e 'tell application "FlashSpace" to quit' >/dev/null 2>&1 || true
-	@# skhd copies the PATH of the shell that installs its service; app-fullscreen lives in ~/.local/bin.
-	@skhd --stop-service 2>/dev/null; skhd --uninstall-service 2>/dev/null; \
-	  PATH="$(HOME)/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" skhd --install-service && skhd --start-service
+	@./skhd-service.sh
 	@sleep 2; ./app-control.sh skhd
 
 
