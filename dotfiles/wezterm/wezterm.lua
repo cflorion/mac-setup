@@ -159,6 +159,9 @@ end)
 
 config.color_scheme = scheme_for_appearance(get_appearance())
 
+-- Homebrew puts the font in ~/Library/Fonts. On Mat (macOS 27, 2026-12-22)
+-- WezTerm did not find it there by name through macOS: read the folder itself.
+config.font_dirs = { wezterm.home_dir .. '/Library/Fonts' }
 config.font = wezterm.font('JetBrainsMono Nerd Font', { weight = 'Regular' })
 config.font_size = 14.5
 config.line_height = 1.2
