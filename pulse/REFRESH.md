@@ -106,6 +106,17 @@ each document holds: read it first. The artifact's slug is in your prompt.
    `{"project": …, "kind": "incident", "by": "refresh", "state": "open",
    "title": "<what failed, one French sentence>", "at": "<fired_at>"}`.
 
+   What a task did while nobody watched belongs in its project's news. When
+   a run the digest does not show yet succeeded and its outcome says it
+   changed the project (it merged, fixed, deployed or published something),
+   add `/home/user/pulse-extra/items__news-<project>-<yyyymmdd>-<slug>.json`:
+   `{"project": …, "kind": "news", "by": "refresh", "state": "done",
+   "title": "<the task's short name, a colon, what this run changed>",
+   "link": "#job-<id>", "at": "<finished_at>"}`, as in « Synchro de nuit :
+   6 changements de l'équipe intégrés, tests verts ». No line for a run that
+   only checked or found nothing to do, nor when the digest's "news already
+   written" has one for that run.
+
    Skip the task that runs this procedure: step 8 writes it.
 
 5. **Release notes.** For each project the digest lists commits for, write

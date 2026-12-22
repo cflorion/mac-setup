@@ -78,16 +78,78 @@ function ago(iso) {
   if (m < 60 * 20 && dayDiff(d) >= -1) return `il y a ${Math.round(m / 60)}${NB}h`;
   return whenLe(iso);
 }
-function nextWords(iso) {
-  const d = D(iso);
+function nextWords(iso, approx) {
+  let d = D(iso);
   const now = new Date();
-  if (d < now) return "d'une minute à l'autre";
+  if (approx) d = new Date(Math.round(d.getTime() / 18e5) * 18e5); // an estimate is told to the half hour
   const dd = dayDiff(d, now);
-  const c = clock(d);
-  if (dd === 0) return (d.getHours() < 6 ? "cette nuit à " : "aujourd'hui à ") + c;
-  if (dd === 1) return (d.getHours() < 6 && now.getHours() >= 17 ? "cette nuit à " : "demain à ") + c;
-  if (dd < 7) return `${DAYS[d.getDay()]} à ${c}`;
-  return `le ${shortDate(d)} à ${c}`;
+  // an hour estimated for today stays, even once behind us: nothing newer is known until the next refresh
+  if (d < now && !(approx && dd === 0)) return "d'une minute à l'autre";
+  const c = approx ? "vers " + (d.getMinutes() ? clock(d) : `${d.getHours()}${NB}h`) : "à " + clock(d);
+  if (dd === 0) return (d.getHours() < 6 ? "cette nuit " : "aujourd'hui ") + c;
+  if (dd === 1) return (d.getHours() < 6 && now.getHours() >= 17 ? "cette nuit " : "demain ") + c;
+  if (dd < 7) return `${DAYS[d.getDay()]} ${c}`;
+  return `le ${shortDate(d)} ${c}`;
+}
+/* A GitHub schedule is five cron fields, in UTC. The page works the next hour out again once the stored one is
+   behind us, so the answer stays right between two refreshes. Same reading as cron_next in pulse/collect.py. */
+function cronField(field, low, high) {
+  const out = new Set();
+  for (let part of field.split(",")) {
+    let step = 1;
+    if (part.includes("/")) {
+      const cut = part.split("/");
+      part = cut[0];
+      step = Number(cut[1]);
+    }
+    let start = low;
+    let end = high;
+    if (part.includes("-")) [start, end] = part.split("-").map(Number);
+    else if (part !== "*" && part !== "") {
+      start = Number(part);
+      end = step > 1 ? high : start;
+    }
+    if (![start, end, step].every(Number.isInteger) || step < 1) return null;
+    for (let v = start; v <= end; v += step) out.add(v);
+  }
+  return out;
+}
+function cronNext(expr, after) {
+  const f = String(expr).trim().split(/\s+/);
+  if (f.length !== 5) return null;
+  const [m, h, dom, mon, dow] = f;
+  const sets = [cronField(m, 0, 59), cronField(h, 0, 23), cronField(dom, 1, 31), cronField(mon, 1, 12), cronField(dow, 0, 7)];
+  if (sets.some((x) => !x)) return null;
+  const [minutes, hours, doms, mons] = sets;
+  const dows = new Set([...sets[4]].map((d) => d % 7));
+  const t = new Date(Math.floor(after.getTime() / 6e4) * 6e4 + 6e4);
+  for (let i = 0; i < 60 * 24 * 32; i++, t.setTime(t.getTime() + 6e4)) {
+    if (!minutes.has(t.getUTCMinutes()) || !hours.has(t.getUTCHours()) || !mons.has(t.getUTCMonth() + 1)) continue;
+    const domOk = doms.has(t.getUTCDate());
+    const dowOk = dows.has(t.getUTCDay());
+    if ((dom === "*" && dowOk) || (dow === "*" && domOk) || (dom !== "*" && dow !== "*" && (domOk || dowOk))) return t;
+  }
+  return null;
+}
+/* When a task runs next: { at, approx }. `lateMin` is how long GitHub usually waits before it starts the schedule. */
+function nextRun(j) {
+  if (!j.nextAt) return null;
+  const now = new Date();
+  const approx = !!j.nextIsEstimate;
+  let at = D(j.nextAt);
+  if (at < now && Array.isArray(j.cron) && j.cron.length && !(approx && dayDiff(at, now) === 0)) {
+    const late = (j.lateMin || 0) * 6e4;
+    const nexts = j.cron.map((e) => cronNext(e, new Date(now.getTime() - late))).filter(Boolean);
+    if (nexts.length) at = new Date(Math.min(...nexts) + late);
+  }
+  return { at, approx };
+}
+const nextText = (j) => {
+  const n = nextRun(j);
+  return n ? nextWords(n.at, n.approx) : "";
+};
+function soonest(list) {
+  return list.filter((j) => j.nextAt).sort((a, b) => nextRun(a).at - nextRun(b).at)[0];
 }
 function inWords(iso) {
   const m = Math.round((D(iso) - Date.now()) / 6e4);
@@ -314,8 +376,8 @@ function pRoot(p) {
   }
   const jobs = jobsOf(pid);
   if (jobs.length) {
-    const soon = jobs.filter((j) => j.nextAt).sort((a, b) => a.nextAt.localeCompare(b.nextAt))[0];
-    rows.push(menuRow(`#p-${pid}-prevu`, "Prévu", esc(soon ? `${jobName(soon)}, ${nextWords(soon.nextAt)}` : plural(jobs.length, "tâche de fond", "tâches de fond"))));
+    const soon = soonest(jobs);
+    rows.push(menuRow(`#p-${pid}-prevu`, "Prévu", esc(soon ? `${jobName(soon)}, ${nextText(soon)}` : plural(jobs.length, "tâche de fond", "tâches de fond"))));
   }
   const later = of(pid, "later", "idea").filter((i) => i.state === "open");
   if (later.length) rows.push(menuRow(`#p-${pid}-plus-tard`, "Plus tard", esc(later.length === 1 ? later[0].title : plural(later.length, "sujet") + " en attente")));
@@ -405,11 +467,12 @@ function jobRow(j) {
   const lines = [];
   if (j.last) lines.push(`${j.last.ok ? G.yes : G.no}<span>${esc(cap(j.schedule))}</span>`);
   else lines.push(`<span>${esc(cap(j.schedule))}</span>`);
-  const nextLine = j.nextAt ? `<span class="line">Prochain passage ${esc(nextWords(j.nextAt))}</span>` : "";
+  const nextLine = j.nextAt ? `<span class="line">Prochain passage ${esc(nextText(j))}</span>` : "";
   return `<li><a class="row menu" href="#job-${esc(j.id)}"><span class="main"><span class="name">${esc(jobName(j))}</span><span class="line">${lines[0]}</span>${nextLine}</span>${CHEV}</a></li>`;
 }
 function sortJobs(list) {
-  return list.slice().sort((a, b) => (a.nextAt ? 0 : 1) - (b.nextAt ? 0 : 1) || String(a.nextAt || "").localeCompare(String(b.nextAt || "")) || a.name.localeCompare(b.name));
+  const at = new Map(list.map((j) => [j, j.nextAt ? nextRun(j).at.getTime() : Infinity]));
+  return list.slice().sort((a, b) => (at.get(a) === at.get(b) ? 0 : at.get(a) - at.get(b)) || a.name.localeCompare(b.name));
 }
 function pPlanned(p) {
   const jobs = sortJobs(jobsOf(p.id));
@@ -554,8 +617,11 @@ function viewJob(r) {
   if (!j) return notFound();
   const fact = (k, strong, sub) => `<div><dt>${esc(k)}</dt><dd>${strong ? `<strong>${strong}</strong>` : ""}${sub ? `<span>${sub}</span>` : ""}</dd></div>`;
   let h = `<h1>${esc(jobName(j))}</h1>${j.what ? `<p class="lead">${esc(j.what)}</p>` : ""}<dl class="facts">`;
-  if (j.nextAt) h += fact("Prochain", esc(cap(nextWords(j.nextAt))), esc(j.nextIsEstimate ? "Estimation, d'après les passages précédents." : inWords(j.nextAt)));
-  h += fact("Rythme", esc(cap(j.schedule || "?")));
+  const next = nextRun(j);
+  if (next) h += fact("Prochain", esc(cap(nextWords(next.at, next.approx))), esc(next.approx ? "Estimation, d'après les passages précédents." : inWords(next.at)));
+  // GitHub can start a schedule hours after its hour: say so, or the last run seems to contradict the rhythm
+  const late = j.lateMin >= 90 ? Math.round(j.lateMin / 60) * 60 : j.lateMin;
+  h += fact("Rythme", esc(cap(j.schedule || "?")), late ? esc(`GitHub le lance environ ${dur(late)} après l'heure prévue.`) : "");
   h += fact("Où", esc(j.source === "mac" ? `Sur ${j.where}` : j.where || "?"));
   if (j.last) {
     const sub = [j.last.min != null ? `Durée : ${dur(j.last.min)}.` : "", j.last.text || ""].filter(Boolean).join(" ");
@@ -938,8 +1004,8 @@ function summary(r) {
     for (const t of todos) out.push(`À toi : ${t.title}`);
     const news = of(p.id, "news", "deploy").slice(0, 3);
     if (news.length) out.push("Quoi de neuf. " + news.map((n) => `${cap(when(n.at))} : ${n.title}.`).join(" "));
-    const soon = jobsOf(p.id).filter((j) => j.nextAt).sort((a, b) => a.nextAt.localeCompare(b.nextAt))[0];
-    if (soon) out.push(`Prochaine tâche prévue : ${jobName(soon)}, ${nextWords(soon.nextAt)}.`);
+    const soon = soonest(jobsOf(p.id));
+    if (soon) out.push(`Prochaine tâche prévue : ${jobName(soon)}, ${nextText(soon)}.`);
     return out.map(spoken);
   }
   const todos = openTodos().filter((t) => t.state === "open");

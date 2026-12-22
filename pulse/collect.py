@@ -115,6 +115,7 @@ def run_record(r: dict) -> dict:
         "status": r.get("status"),
         "result": r.get("conclusion"),
         "at": started,
+        "created": parse(r.get("created_at")),
         "end": updated if done else None,
         "min": minutes,
         "url": r.get("html_url"),
@@ -280,8 +281,8 @@ def cron_field(field: str, low: int, high: int) -> set[int]:
     return out
 
 
-def cron_next(expr: str, after: datetime) -> datetime | None:
-    """Next UTC time a 5-field cron matches (GitHub schedules are UTC)."""
+def cron_matcher(expr: str):
+    """Tells whether a UTC minute matches a 5-field cron (GitHub schedules are UTC); None when it cannot be read."""
     try:
         m, h, dom, mon, dow = expr.split()
         minutes, hours = cron_field(m, 0, 59), cron_field(h, 0, 23)
@@ -289,15 +290,34 @@ def cron_next(expr: str, after: datetime) -> datetime | None:
         dows = {d % 7 for d in cron_field(dow, 0, 7)}
     except (ValueError, TypeError):
         return None
-    t = after.astimezone(timezone.utc).replace(second=0, microsecond=0) + timedelta(minutes=1)
-    for _ in range(60 * 24 * 32):
-        cron_dow = (t.weekday() + 1) % 7
-        if t.minute in minutes and t.hour in hours and t.month in mons:
-            dom_ok, dow_ok = t.day in doms, cron_dow in dows
-            if (dom == "*" and dow_ok) or (dow == "*" and dom_ok) or (dom != "*" and dow != "*" and (dom_ok or dow_ok)):
-                return t
-        t += timedelta(minutes=1)
+
+    def match(t: datetime) -> bool:
+        if t.minute not in minutes or t.hour not in hours or t.month not in mons:
+            return False
+        dom_ok, dow_ok = t.day in doms, (t.weekday() + 1) % 7 in dows
+        return (dom == "*" and dow_ok) or (dow == "*" and dom_ok) or (dom != "*" and dow != "*" and (dom_ok or dow_ok))
+
+    return match
+
+
+def cron_walk(expr: str, start: datetime, step: int) -> datetime | None:
+    match = cron_matcher(expr)
+    t = start.astimezone(timezone.utc).replace(second=0, microsecond=0)
+    for _ in range(60 * 24 * 32 if match else 0):
+        if match(t):
+            return t
+        t += timedelta(minutes=step)
     return None
+
+
+def cron_next(expr: str, after: datetime) -> datetime | None:
+    """Next UTC time a 5-field cron matches, after that moment."""
+    return cron_walk(expr, after + timedelta(minutes=1), 1)
+
+
+def cron_prev(expr: str, at: datetime) -> datetime | None:
+    """Last UTC time a 5-field cron matched, at that moment or before."""
+    return cron_walk(expr, at, -1)
 
 
 def cron_words(expr: str, tz: ZoneInfo, now: datetime) -> str | None:
@@ -348,18 +368,40 @@ def workflow_crons(repo: str) -> dict[str, list[str]]:
     return out
 
 
+LATE_MIN = 30  # GitHub starts a schedule a few minutes after its hour; past this, the page tells the real hour
+
+
+def schedule_delay(exprs: list[str], recs: list[dict]) -> int:
+    """Minutes GitHub usually waits before it starts this schedule: the median of its last five runs, 0 when on time."""
+    lags = []
+    for r in recs[-5:]:
+        planned = [p for p in (cron_prev(e, r["created"]) for e in exprs) if p] if r.get("created") else []
+        if planned:
+            lags.append((r["created"] - max(planned)).total_seconds() / 60)
+    late = round(statistics.median(lags)) if len(lags) >= 3 else 0
+    return late if late >= LATE_MIN else 0
+
+
 def scheduled_docs(project: dict, runs: list[dict], crons: dict, now: datetime, tz: ZoneInfo) -> dict[str, dict]:
     docs = {}
     names = {r["name"] for r in runs if r["event"] == "schedule"} | set(crons)
     for name in sorted(names):
-        recs = [r for r in runs if r["name"] == name and r["event"] == "schedule" and r["status"] == "completed"]
+        fired = [r for r in runs if r["name"] == name and r["event"] == "schedule"]
+        recs = [r for r in fired if r["status"] == "completed"]
         exprs = crons.get(name, [])
         nexts = [n for n in (cron_next(e, now) for e in exprs) if n]
         words = cron_words(exprs[0], tz, now) if len(exprs) == 1 else None
         gaps = [(b["at"] - a["at"]).total_seconds() / 60 for a, b in zip(recs, recs[1:])]
         every = round(statistics.median(gaps)) if gaps else None
+        late = schedule_delay(exprs, recs)
+        planned = [p for p in (cron_prev(e, now) for e in exprs) if p]
         estimate = False
-        if nexts:
+        if nexts and late and planned:
+            # GitHub starts this one hours late: its cron hour would announce a run at an hour it never happens.
+            # The run of the last planned hour is still to come unless GitHub has created it since.
+            waiting = not any(r.get("created") and r["created"] >= max(planned) for r in fired)
+            next_at, estimate = (max(planned) if waiting else min(nexts)) + timedelta(minutes=late), True
+        elif nexts:
             next_at = min(nexts)
         elif recs and every:
             next_at, estimate = recs[-1]["at"] + timedelta(minutes=every), True
@@ -378,6 +420,7 @@ def scheduled_docs(project: dict, runs: list[dict], crons: dict, now: datetime, 
             "cron": exprs or None,
             "nextAt": iso(next_at),
             "nextIsEstimate": estimate,
+            "lateMin": late or None,
             "state": "on",
             "history": [{"at": iso(r["at"]), "ok": r["result"] == "success", "min": r["min"], "url": r["url"]} for r in recs[-10:]],
             "runs30": len(recs),

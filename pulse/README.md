@@ -56,6 +56,11 @@ Every document carries its own `id` (the last part of its path).
 - `jobs/{id}`: something that runs by itself. `project`, `source` (`cloud`,
   `github` or `mac`), `name`, `what`, `where`, `schedule` (French words),
   `nextAt`, `last` (`at`, `ok`, `min`, `text`, `url`), `history`, `onFail`.
+  A GitHub schedule also keeps its `cron` lines: once `nextAt` is behind us,
+  the page works the next hour out from them. `lateMin` is how many minutes
+  GitHub usually waits before it starts the schedule (median of the last five
+  runs, absent under 30): `nextAt` then counts it in and `nextIsEstimate` is
+  true, so the page says "vers 9 h 30" instead of an hour nothing runs at.
 - `health/{pid}`: `level` (`alert`, `watch`, `ok`, `none`), `headline`,
   `failing`, `workflows` (success rate, median duration, daily series),
   `days`, `deploys`.
