@@ -14,13 +14,7 @@ sudo -v
 sudo pmset -a sleep 0 displaysleep 0 disksleep 0 || true
 defaults -currentHost write com.apple.screensaver idleTime 0
 
-# Use the whole disk. The recovery partition sits right behind macOS's and
-# would keep it from growing.
-container=$(diskutil info -plist / | plutil -extract APFSPhysicalStores.0.APFSPhysicalStore raw -)
-disk=$(echo "$container" | sed -E 's/s[0-9]+$//')
-recovery=$(diskutil list "$disk" | awk '/Apple_APFS_Recovery/ { print $NF }')
-yes | sudo diskutil repairDisk "$disk" || true
-[ -z "$recovery" ] || sudo diskutil eraseVolume free free "$recovery" || true
-sudo diskutil apfs resizeContainer "$container" 0
-free=$(df -g / | awk 'NR == 2 { print $4 }')
-[ "$free" -ge 60 ] || { echo "the disk did not grow: $free GB free" >&2; exit 1; }
+# The image's disk already has 120 GB, nearly all of it macOS's. Nothing to grow:
+# SIP protects the recovery partition behind it, here as on a real Mac.
+free=$(df -g /System/Volumes/Data | awk 'NR == 2 { print $4 }')
+[ "$free" -ge 60 ] || { echo "only $free GB free in the VM, 60 needed" >&2; exit 1; }
