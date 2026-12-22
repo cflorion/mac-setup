@@ -10,19 +10,26 @@ defaults write com.apple.recentitems RecentServers -dict MaxAmount 0
 
 echo "==> Setting wallpaper"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-osascript <<EOF
-tell application "System Events"
-  set desktopCount to count of desktops
-  repeat with i from 1 to desktopCount
-    set displayName to display name of desktop i
-    if displayName contains "intégré" or displayName contains "Built-in" then
-      set picture of desktop i to "$SCRIPT_DIR/wallpapers/black.png"
-    else
-      set picture of desktop i to "$SCRIPT_DIR/wallpapers/white.png"
-    end if
-  end repeat
-end tell
+# Through AppKit, not System Events: that asks for a permission, and with nobody
+# to answer, its 2-minute timeout stopped every setting after this one.
+osascript -l JavaScript - "$SCRIPT_DIR/wallpapers/black.png" "$SCRIPT_DIR/wallpapers/white.png" >/dev/null <<'EOF' ||
+ObjC.import('AppKit')
+ObjC.import('CoreGraphics')
+// Black on the built-in screen, white on the others.
+function run([builtIn, external]) {
+  const workspace = $.NSWorkspace.sharedWorkspace
+  const screens = $.NSScreen.screens
+  for (let i = 0; i < screens.count; i++) {
+    const screen = screens.objectAtIndex(i)
+    const id = ObjC.unwrap(screen.deviceDescription.objectForKey('NSScreenNumber'))
+    const image = $.NSURL.fileURLWithPath($.CGDisplayIsBuiltin(id) ? builtIn : external)
+    if (!workspace.setDesktopImageURLForScreenOptionsError(image, screen, $({}), null)) {
+      throw new Error('wallpaper refused on ' + ObjC.unwrap(screen.localizedName))
+    }
+  }
+}
 EOF
+  "$SCRIPT_DIR/manual-step.sh" "Wallpaper not set: System Settings > Wallpaper, images in $SCRIPT_DIR/wallpapers"
 
 echo "==> Configuring Desktop & Stage Manager"
 # Show items on desktop: ON
