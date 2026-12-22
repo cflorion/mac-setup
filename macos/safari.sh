@@ -11,7 +11,15 @@ safari_blank_ok() {
      "$(defaults read com.apple.Safari NewTabBehavior 2>/dev/null)" == 1 &&
      "$(defaults read com.apple.Safari HomePage 2>/dev/null)" == "about:blank" ]]
 }
-if ! safari_blank_ok; then
+# Without Full Disk Access the settings cannot be read either: say so once per Mac,
+# then trust the person (Mat, 2026-12-22: the reminder came back after it was
+# done), and never quit Safari for a write that cannot work.
+safari_plist="$HOME/Library/Containers/com.apple.Safari/Data/Library/Preferences/com.apple.Safari.plist"
+safari_reminded="$HOME/.local/state/mac-setup/safari-reminded"
+safari_hidden=no
+safari_read_error="$(LC_ALL=C head -c 1 "$safari_plist" 2>&1 >/dev/null || true)"
+if [[ "$safari_read_error" == *"not permitted"* ]]; then safari_hidden=yes; fi
+if [[ "$safari_hidden" == no ]] && ! safari_blank_ok; then
   # A running Safari keeps its own copy and writes it back when it quits,
   # undoing the change: quit it first (only when something has to change).
   if pgrep -xq Safari; then
@@ -22,7 +30,10 @@ if ! safari_blank_ok; then
   defaults write com.apple.Safari NewTabBehavior -int 1 2>/dev/null || true
   defaults write com.apple.Safari HomePage -string "about:blank" 2>/dev/null || true
 fi
-if ! safari_blank_ok; then
+if [[ "$safari_hidden" == yes && -e "$safari_reminded" ]]; then
+  echo "   Not checked: this terminal may not read Safari's settings (you were told once)"
+elif ! safari_blank_ok; then
+  if [[ "$safari_hidden" == yes ]]; then mkdir -p "${safari_reminded%/*}" && touch "$safari_reminded"; fi
   type manual_step &>/dev/null || manual_step() { local l; for l in "$@"; do echo "$l"; done; }
   manual_step "Safari: open new windows, new tabs and the homepage on an empty page" \
     "Give this terminal Full Disk Access and re-run make macos-safari, or in" \
