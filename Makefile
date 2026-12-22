@@ -144,13 +144,14 @@ open-pdf-studio:
 	@if [ -d "/Applications/Open PDF Studio.app" ]; then \
 		echo "==> Open PDF Studio already installed, skipping"; \
 	else \
-		echo "==> Downloading Open PDF Studio..."; \
+		set -e; echo "==> Downloading Open PDF Studio..."; \
 		url=$$(curl -fsSL https://api.github.com/repos/OpenAEC-Foundation/open-pdf-studio/releases/latest \
 			| jq -r '.assets[] | select(.name | endswith("universal.dmg")) | .browser_download_url' | head -1); \
 		[ -n "$$url" ] || { echo "  No universal DMG in the latest release"; exit 1; }; \
 		curl -fsSL "$$url" -o /tmp/open-pdf-studio.dmg; \
-		VOLUME=$$(hdiutil attach /tmp/open-pdf-studio.dmg -nobrowse | tail -1 | awk '{print $$NF}'); \
-		cp -r "$$VOLUME/Open PDF Studio.app" /Applications/; \
+		VOLUME=$$(mktemp -d); \
+		hdiutil attach /tmp/open-pdf-studio.dmg -nobrowse -readonly -quiet -mountpoint "$$VOLUME"; \
+		cp -R "$$VOLUME/Open PDF Studio.app" /Applications/; \
 		hdiutil detach "$$VOLUME" -quiet; \
 		rm /tmp/open-pdf-studio.dmg; \
 	fi
