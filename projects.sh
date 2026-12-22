@@ -38,9 +38,10 @@ CLONES=(
 TOOLS=(
   # Android SDK, Java and the two emulators (~13 GB) that publish KissMail's APK.
   "publishing|kissmail|.local/share/kissmail/android/sdk/emulator|bash mail/android/install-tools.sh"
+  # Apple's container tool, which runs ioniontv's runners: its service, and the
+  # Linux kernel it needs (30 MB), which cannot be installed without the service.
+  "ioniontv-runners|ioniontv|Library/Application Support/com.apple.container/kernels/default.kernel-arm64|container system start --enable-kernel-install"
   # The macOS VM of KissMail's Mac journeys (~80-100 GB, about an hour to download).
-  # The Linux kernel of Apple's container tool, which runs ioniontv's runners (30 MB).
-  "ioniontv-runners|ioniontv|Library/Application Support/com.apple.container/kernels/default.kernel-arm64|container system kernel set --recommended"
   "mac-journeys|kissmail|.local/share/kissmail/mac-journeys/tart/vms/kissmail-journeys|bash mail/apple/mac-journeys-vm.sh setup"
 )
 
