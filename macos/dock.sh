@@ -32,7 +32,15 @@ defaults write com.apple.dock wvous-br-modifier -int 0
 echo "==> Rebuilding Dock"
 if command -v dockutil >/dev/null 2>&1; then
   dockutil --no-restart --remove all
-  dockutil --no-restart --add "$HOME/Downloads" --view grid --display stack
+  # Downloads is the folder of iCloud Drive, the one Safari saves to (safari.sh),
+  # not the one of this Mac (Florion, 2026-12-22). Until iCloud has brought it
+  # here, the local one stands in; the next run replaces it.
+  dock_downloads="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Downloads"
+  if [ ! -d "$dock_downloads" ]; then
+    echo "    Downloads folder not found in iCloud, using the local one for now"
+    dock_downloads="$HOME/Downloads"
+  fi
+  dockutil --no-restart --add "$dock_downloads" --view grid --display stack
   NOTES_DE_FRAIS="$HOME/Library/Mobile Documents/com~apple~CloudDocs/Documents/Notes de frais"
   if [ -d "$NOTES_DE_FRAIS" ]; then
     dockutil --no-restart --add "$NOTES_DE_FRAIS" --view grid --display stack

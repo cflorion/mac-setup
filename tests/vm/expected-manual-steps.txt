@@ -15,6 +15,7 @@
 ^Tailscale: 
 ^FileVault is off on this Mac
 ^iCloud: Desktop and Documents
+^Downloads: the Downloads folder of iCloud
 ^Screen Sharing is off
 ^Screen lock \(Old\)
 ^Auto-login \(Old\)
