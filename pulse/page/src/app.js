@@ -678,19 +678,21 @@ function viewMachines() {
       t.busyMin += v.busyMin || 0;
     }
     const named = Object.keys(perMac).filter((x) => x !== "inconnu");
+    /* Builds from before the runners carried their Mac's name: while some are in the week, a share of the week would be wrong. */
+    const lost = perMac.inconnu && perMac.inconnu.busyMin >= 1 ? perMac.inconnu : null;
     const load = (x) => {
       const t = perMac[x.id];
       if (!named.length) return "";
-      if (!t) return `<span class="meta">Aucun build cette semaine</span>`;
+      if (!t) return `<span class="meta">${lost ? "Aucun build à son nom cette semaine" : "Aucun build cette semaine"}</span>`;
+      if (lost) return `<span class="meta">${esc(about(t.busyMin))} de calcul à son nom</span>`;
       const share = Math.round((100 * t.unionMin) / (u.windowDays * 1440));
-      return `<span class="meta">Un build en cours ${share}${NB}% du temps · ${esc(about(t.busyMin))} de calcul</span>`;
+      return `<span class="meta">Un build en cours ${share < 1 ? "moins de 1" : share}${NB}% du temps · ${esc(about(t.busyMin))} de calcul</span>`;
     };
     h += `<ul class="feed">${m.macs.map((x) => `<li><span class="mark"></span><span><span class="title strong">${esc(x.name)} <span class="muted" style="font-weight:400">· ${esc(x.model)}</span></span><span class="detail">${esc(x.line)}</span>${load(x)}${x.posts && x.posts.length ? `<span class="meta">Tient : ${esc(x.posts.map((p) => POSTS[p] || p).join(", "))}</span>` : ""}</span></li>`).join("")}</ul>`;
     if (u && u.jobs) {
-      const lost = perMac.inconnu;
       h += `<p class="note">${named.length
-        ? (lost && lost.busyMin >= 1 ? `${esc(about(lost.busyMin))} de calcul ne sont pas attribuées : ces builds datent d'avant que chaque build porte le nom de son Mac.` : "Chaque build porte le nom de son Mac.")
-        : "La charge n'est pas encore séparée par Mac : un build ne dit pas encore sur quel Mac il tourne. Le correctif est prêt, il doit encore arriver sur Gloss et Retro."}</p>`;
+        ? (lost ? `${esc(about(lost.busyMin))} de calcul ne sont pas attribuées : ces builds datent d'avant que chaque build porte le nom de son Mac.` : "Chaque build porte le nom de son Mac.")
+        : "La charge n'est pas encore séparée par Mac. Chaque build porte maintenant le nom de son Mac : les chiffres arrivent avec les prochains builds."}</p>`;
     }
   }
   const rows = [];
@@ -749,7 +751,7 @@ function viewSources() {
     </ul>`;
   if (upd) h += `<ul class="rows" style="margin-top:14px">${menuRow("#job-" + upd.id, "La mise à jour", esc(upd.schedule || ""))}</ul>`;
   h += sec("Écrit par tes agents et par toi") + `<ul class="feed">
-    ${line("Tes agents", "Ce qu'ils ont changé, décidé ou remis à plus tard, et ce qu'ils attendent de toi. Ils lisent aussi tes réponses. Actif dès que la compétence « pulse » est enregistrée.")}
+    ${line("Tes agents", "Ce qu'ils ont changé, décidé ou remis à plus tard, et ce qu'ils attendent de toi. Ils lisent aussi tes réponses. Actif pour tes agents Claude. Codex n'écrit pas encore.")}
     ${line("Toi", "Tes réponses aux cartes « À toi » et tes idées.")}
     </ul>`;
   h += sec("Pas encore relié") + `<ul class="feed">
