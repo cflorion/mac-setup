@@ -374,23 +374,31 @@ function buildLine(b, withProject) {
   const meta = [withProject ? projectName(b.project) : "", where, since].filter(Boolean).join(" · ");
   return `<li><span class="mark">${b.state === "running" ? G.run : ""}</span><span><span class="title">Build « ${esc(b.workflow)} »</span><span class="meta">${esc(meta)}</span></span></li>`;
 }
+/* A Mac that holds jobs of its own (posts.txt) is expected to speak. One that holds none, a laptop, reads:
+   whatever its app says about itself stays in its own window. */
+const staysOn = (id) => !id || ((((S.machines.macs || {}).macs || []).find((x) => x.id === id) || {}).posts || []).length > 0;
+const NO_SCRIPT = "son dossier mac-setup n'a pas encore le relevé. Lance make sync sur ce Mac";
+const NO_READ = "l'app n'a pas le droit de lire son dossier mac-setup";
+/* A script that did not start: the system error's number tells a missing file (2) from a refused one (1, 13). */
+const scriptWhy = (code, errno) => (code !== "SCRIPT" ? "" : errno === 2 ? NO_SCRIPT : errno === 1 || errno === 13 ? NO_READ : "");
 const FEED_DOWN = { NAME: "ce Mac n'a pas encore de nom", SCRIPT: "le relevé du dépôt mac-setup ne répond pas", EPERM: "l'autorisation a été retirée", ENOSYS: "les commandes y sont désactivées" };
 /* What a Mac's feed needs from you, if anything: one sentence, or nothing. */
 function feedTrouble(f) {
+  if (!staysOn(f.mac)) return "";
   const name = macName(f.mac);
   if (f.asks && feedAge(f) < 864e5)
     return f.asks === "denied" ? `Tu as refusé à Pulse l'accès à ${name || "un Mac"} : pas de direct.`
       : f.asks === "off" ? `Pas de direct sur ${name || "ce Mac"} : l'app Claude n'y donne pas à Pulse l'accès aux commandes.`
         : `${name || "Un Mac"} attend ton autorisation pour le direct. Ouvre Pulse sur ce Mac.`;
   if (f.asks) return "";
-  if (f.down && feedAge(f) < 864e5) return `Le direct ${name || f.mac ? "de " + (name || f.mac) : "d'un Mac"} est en panne : ${FEED_DOWN[f.down] || "erreur inattendue"}.`;
+  if (f.down && feedAge(f) < 864e5) return `Le direct ${name || f.mac ? "de " + (name || f.mac) : "d'un Mac"} est en panne : ${scriptWhy(f.down, f.errno) || FEED_DOWN[f.down] || "erreur inattendue"}.`;
   if (!f.mac) return "";
   if (feedAge(f) >= FEED_STALE && feedAge(f) < 3 * 864e5) return `${name || f.mac} ne dit plus rien depuis ${dayDiff(D(f.at)) === 0 ? clock(D(f.at)) : when(f.at)}. Ouvre Pulse sur ce Mac.`;
   return "";
 }
 /* The home row of the Macs: what runs now when a Mac says so, the week's figure otherwise. */
 function machinesLine(u) {
-  const asks = feeds().find((f) => f.asks === "allow" && feedAge(f) < 864e5);
+  const asks = feeds().find((f) => f.asks === "allow" && feedAge(f) < 864e5 && staysOn(f.mac));
   if (asks) return `${G.watch}<span>${esc((macName(asks.mac) || "Un Mac") + " attend ton autorisation pour le direct")}</span>`;
   if (liveFeeds().length) {
     const b = buildsNow().filter((x) => x.state === "running");
@@ -437,7 +445,7 @@ const HERE_EVERY = 30e3;
 const HERE_BEAT = 5 * 6e4;
 const MAC_ID = /^(?!app$)[a-z]{2,12}$/;
 let desk = null;
-const here = { on: false, app: false, perm: "", bar: "", mac: "", home: "", sig: "", wroteAt: 0, error: "", code: "", fails: 0, waits: 0, busy: false, busyAt: 0, since: "", reads: 0, hid: 0, refused: "", install: "", flagged: "", tray: "" };
+const here = { on: false, app: false, perm: "", bar: "", mac: "", home: "", sig: "", wroteAt: 0, error: "", code: "", fails: 0, waits: 0, busy: false, busyAt: 0, since: "", reads: 0, hid: 0, refused: "", host: "", role: "", badge: null, install: "", flagged: "", tray: "" };
 const HERE_WHY = Object.assign({}, FEED_DOWN, { HOME: "dossier personnel inattendu", DB: "l'écriture dans la base de Pulse a échoué" });
 function recall() {
   try {
@@ -447,6 +455,43 @@ function recall() {
     return "";
   }
 }
+/* What Pulse's app is for on this Mac. A reader shows Pulse and runs nothing; a feeder also says what runs on
+   this Mac. One Mac has to speak, the server, the one that stays on; the others read. Kept in the app, per Mac:
+   "" until you have chosen, unless this Mac spoke before. */
+function role() {
+  if (here.role) return here.role;
+  let r = "";
+  try {
+    r = localStorage.getItem("pulse-role") || "";
+  } catch (e) {
+    /* asked again */
+  }
+  return r === "reader" || r === "feeder" ? r : recall() ? "feeder" : "";
+}
+function setRole(r) {
+  here.role = r;
+  try {
+    localStorage.setItem("pulse-role", r);
+  } catch (e) {
+    /* kept for this window only */
+  }
+}
+/* This Mac's name before the script has answered: `make name` calls the host mac-<name>. A known Mac only. */
+async function hostName() {
+  if (here.host || !loaded.has("machines")) return;
+  here.host = "-";
+  try {
+    const m = String(await desk.os.hostname()).toLowerCase().match(/^mac-([a-z]+)/);
+    const id = m ? { old: "retro", glossy: "gloss" }[m[1]] || m[1] : "";
+    if (MAC_ID.test(id) && macName(id)) {
+      here.host = id;
+      if (!recall()) remember(id);
+    }
+  } catch (e) {
+    /* not told: the script's own answer names this Mac */
+  }
+}
+const whoHere = () => here.mac || recall() || (MAC_ID.test(here.host) ? here.host : "");
 function remember(m) {
   try {
     localStorage.setItem("pulse-mac", m);
@@ -519,14 +564,35 @@ function trayNow() {
     here.tray = "";
   }
 }
+/* The app's Dock tile: how many things wait for you. It asks for no permission, so a reader has it too. */
+function badgeNow() {
+  if (!here.app || !desk.app || !desk.app.dock || !desk.app.dock.setBadge || !loaded.has("items") || !loaded.has("work")) return;
+  const mine = openTodos().filter((t) => t.state === "open").length + waitingNow().length;
+  const text = mine ? String(mine) : "";
+  if (text === here.badge) return;
+  here.badge = text;
+  try {
+    Promise.resolve(desk.app.dock.setBadge(text)).catch(() => {
+      here.badge = null;
+    });
+  } catch (e) {
+    here.badge = null;
+  }
+}
+/* The nameless flag served while this Mac had no name: lift it once the Mac speaks under its own. */
+function liftNameless(at) {
+  if (S.live.app && (S.live.app.asks || S.live.app.down)) Promise.resolve(db.doc("live/app").set({ id: "app", v: 1, mac: "", at, asks: "" })).catch(() => {});
+}
 /* Not allowed to read this Mac (a new version of the page asks again): say so where the phone sees it. */
 async function flag(fields) {
-  const id = here.mac || recall() || "app";
+  const id = whoHere() || "app";
   const key = id + JSON.stringify(fields);
   if (key === here.flagged) return;
   here.flagged = key;
   try {
-    await db.doc("live/" + id).set(Object.assign({ id, v: 1, mac: id === "app" ? "" : id, at: new Date().toISOString() }, fields));
+    const at = new Date().toISOString();
+    await db.doc("live/" + id).set(Object.assign({ id, v: 1, mac: id === "app" ? "" : id, at }, fields));
+    if (id !== "app") liftNameless(at);
     here.sig = ""; // the next good reading is written at once, over this
   } catch (e) {
     here.flagged = "";
@@ -548,8 +614,13 @@ async function readHere() {
   const feed = cleanFeed(raw);
   if (!feed) {
     const err = new Error(raw && Array.isArray(raw.errors) && raw.errors.includes("name") ? "NAME" : "SCRIPT");
-    /* the script's exit code tells a missing file from a refused one: a number, never its words */
+    /* What helps to mend it, without a path or a value: the exit code, the system error's number, the kind of error. */
     if (out && Number.isInteger(out.code)) err.exit = out.code;
+    const said = String((out && out.stderr) || "").slice(-4000);
+    const no = said.match(/\[Errno (\d{1,3})\]/);
+    if (no) err.errno = Number(no[1]);
+    const kinds = said.match(/^[A-Za-z_][\w.]{0,50}(?:Error|Exception)(?=:|\s*$)/gm);
+    if (kinds) err.kind = kinds[kinds.length - 1].replace(/[^\w.]/g, "").slice(0, 60);
     throw err;
   }
   here.reads += 1;
@@ -566,18 +637,24 @@ async function readHere() {
   here.sig = feed.sig;
   here.wroteAt = Date.now();
   here.flagged = "";
-  if (S.live.app && (S.live.app.asks || S.live.app.down)) Promise.resolve(db.doc("live/app").set({ id: "app", v: 1, mac: "", at: feed.at, asks: "" })).catch(() => {});
+  liftNameless(feed.at);
 }
 async function relay() {
   /* a call that never answers must not stop the feed for good: after a minute and a half, start again */
   if (!here.app || !db || (here.busy && Date.now() - here.busyAt < 9e4)) return;
   here.busy = true;
   here.busyAt = Date.now();
-  const key = () => [here.perm, here.bar, here.code, here.mac, here.waits > 2].join();
+  const key = () => [here.perm, here.bar, here.code, here.mac, here.waits > 2, role()].join();
   const before = key();
   await readPerms();
   if (here.perm !== "unavailable") here.waits = 0;
-  if (here.perm === "granted") {
+  const r = role();
+  if (r === "reader") {
+    /* a reader runs nothing on this Mac and asks for nothing */
+    trayNow();
+  } else if (here.perm === "granted") {
+    if (r !== "feeder") setRole("feeder");
+    await hostName();
     try {
       await readHere();
       here.code = here.error = "";
@@ -586,24 +663,28 @@ async function relay() {
       const said = String((e && e.message) || e || "");
       const code = (said.match(/^[A-Z]{2,}\b/) || ["?"])[0];
       here.code = code;
-      here.error = HERE_WHY[code] || "erreur inattendue";
+      here.error = scriptWhy(code, e && e.errno) || HERE_WHY[code] || "erreur inattendue";
       here.sig = "";
       here.fails += 1;
       /* One missed reading is a hiccup; two in a row is worth telling the phone, with what helps to mend it:
-         the script's exit code, or the app's own words for a refusal, without any path. */
+         the script's exit code, error number and kind of error, or the app's own words for a refusal, without any path. */
       const more = {};
       if (Number.isInteger(e && e.exit)) more.exit = e.exit;
+      if (Number.isInteger(e && e.errno)) more.errno = e.errno;
+      if (e && typeof e.kind === "string" && e.kind) more.kind = e.kind;
       if (!["HOME", "NAME", "SCRIPT", "DB"].includes(code)) more.why = calm(said);
       if (here.fails > 1 && code !== "DB") await flag(Object.assign({ down: code }, more));
     }
     trayNow();
   } else if (here.perm === "prompt" || here.perm === "denied") {
-    await flag(Object.assign({ asks: here.perm === "denied" ? "denied" : "allow" }, here.refused ? { why: here.refused } : {}));
+    /* only a Mac meant to speak is missed by the phone: a new install asks in its own window, and nowhere else */
+    if (r === "feeder") await flag(Object.assign({ asks: here.perm === "denied" ? "denied" : "allow" }, here.refused ? { why: here.refused } : {}));
   } else {
     /* "unavailable" can mean "not known yet" while the app signs in: after a minute, it is the answer */
     here.waits += 1;
-    if (here.waits > 2) await flag({ asks: "off" });
+    if (here.waits > 2 && r === "feeder") await flag({ asks: "off" });
   }
+  badgeNow();
   here.busy = false;
   if (before !== key()) draw();
 }
@@ -646,9 +727,11 @@ async function relayNow() {
   await relay();
   render();
 }
-/* Your click is what lets Claude ask: its own dialog says what the access covers. */
+/* Your click says this Mac is the one that speaks, and is what lets Claude ask: its own dialog says what the
+   access covers. */
 async function allowHere() {
   if (!here.app) return;
+  setRole("feeder");
   let said = "";
   try {
     await desk.permissions.request(["full-access", "menu-bar"]);
@@ -664,6 +747,25 @@ async function allowHere() {
   }
   here.refused = said;
   await relayNow();
+}
+/* This Mac only reads: nothing runs here any more, and what it said about itself is taken back. */
+async function readOnly() {
+  if (!here.app) return;
+  for (let i = 0; i < 100 && here.busy; i++) await new Promise((r) => setTimeout(r, 100));
+  const id = whoHere();
+  setRole("reader");
+  here.error = here.code = here.sig = here.flagged = here.refused = here.mac = "";
+  here.fails = 0;
+  if (db) {
+    if (id)
+      try {
+        await db.doc("live/" + id).delete();
+      } catch (e) {
+        /* the readers drop a silent feed by themselves */
+      }
+    liftNameless(new Date().toISOString());
+  }
+  render();
 }
 async function managePerms() {
   try {
@@ -683,19 +785,39 @@ async function installApp(open) {
   }
   render();
 }
-/* In the app's own window: the state of this Mac's feed, and the one button it may need. */
+/* In the app's own window: the one question a new install asks, then the state of this Mac's feed. */
 function hereCard() {
   if (!here.app) return "";
-  const name = macName(here.mac || recall());
+  const r = role();
+  if (r === "reader") return "";
+  const name = macName(whoHere());
+  const just = `<button class="linkbtn" type="button" data-act="reader">Ce Mac lit seulement</button>`;
   if (here.perm === "granted")
-    return here.error ? `<p class="note">Le direct de ce Mac est en panne : ${esc(here.error)}.</p>`
+    return here.error ? `<p class="note">Le direct de ce Mac est en panne : ${esc(here.error)}. ${just}</p>`
       : here.mac ? `<p class="stamp tight">${esc(name || "Ce Mac")} dit ici ce qui tourne, en direct.${here.bar === "granted" ? "" : " Garde cette fenêtre ouverte : sans l'icône de la barre de menus, la fermer arrête le direct."}</p>` : "";
-  if (here.perm === "prompt")
-    return `<article class="card wait here"><div class="tag">${esc(name || "Ce Mac")} · Le direct</div><h3>Laisser Pulse dire ce qui tourne sur ce Mac</h3>
-      <p class="ctx">Pulse lancera une seule commande, toujours la même, toutes les 30 secondes : le relevé du dépôt mac-setup. Elle lit les builds en cours, les runners et les tâches de fond, et ne change rien. Claude redemande cet accord à chaque nouvelle version de la page.</p>
-      <div class="opts"><button class="opt" type="button" data-act="allow">Autoriser</button></div>${here.refused ? `<p class="small muted" style="margin:10px 0 0">Claude n'a pas ouvert sa demande d'accès. Réessaie.</p>` : ""}</article>`;
-  if (here.perm === "denied") return `<p class="note">Tu as refusé à Pulse l'accès à ce Mac : pas de direct ici. <button class="linkbtn" type="button" data-act="perms">Ouvrir les autorisations</button></p>`;
-  return here.waits > 2 ? `<p class="note">Ici, l'app Claude ne donne pas à Pulse l'accès aux commandes de ce Mac : pas de direct. C'est un réglage de l'app ou du compte.</p>` : "";
+  if (here.perm === "prompt") {
+    const what = "une seule commande, toujours la même, toutes les 30 secondes : le relevé du dépôt mac-setup. Il lit les builds en cours, les runners et les tâches de fond, et n'écrit qu'un petit cache à lui.";
+    const said = here.refused ? `<p class="small muted" style="margin:10px 0 0">Claude n'a pas ouvert sa demande d'accès. Réessaie.</p>` : "";
+    if (r === "feeder")
+      return `<article class="card wait here"><div class="tag">${esc(name || "Ce Mac")} · Le direct</div><h3>Laisser Pulse dire ce qui tourne sur ce Mac</h3>
+      <p class="ctx">Claude demande ton accord, et le redemande à chaque nouvelle version de Pulse. Pulse lance ${what}</p>
+      <div class="opts"><button class="opt" type="button" data-act="allow">Autoriser</button><button class="opt" type="button" data-act="reader">Ce Mac lit seulement</button></div>${said}</article>`;
+    return `<article class="card wait here"><div class="tag">Ce Mac · Le direct</div><h3>Ce Mac doit-il dire ce qui tourne sur lui ?</h3>
+      <p class="ctx">Un seul Mac suffit : ton serveur, celui qui reste allumé. Les autres lisent, sans rien autoriser. Sur le serveur, Pulse lance ${what}</p>
+      <div class="opts"><button class="opt" type="button" data-act="allow">Oui, c'est mon serveur</button><button class="opt" type="button" data-act="reader">Non, il lit seulement</button></div>${said}</article>`;
+  }
+  if (r !== "feeder") return "";
+  if (here.perm === "denied") return `<p class="note">Tu as refusé à Pulse l'accès à ce Mac : pas de direct ici. <button class="linkbtn" type="button" data-act="perms">Ouvrir les autorisations</button> · ${just}</p>`;
+  return here.waits > 2 ? `<p class="note">Ici, l'app Claude ne donne pas à Pulse l'accès aux commandes de ce Mac : pas de direct. C'est un réglage de l'app ou du compte. ${just}</p>` : "";
+}
+/* At the bottom of the Macs page, in the app's window: what this Mac's app does, and how to change it. */
+function hereRole() {
+  if (!here.app) return "";
+  const r = role();
+  if (r === "feeder") return here.perm === "granted" && !here.error && here.mac ? `<p class="stamp">Ce Mac dit ce qui tourne sur lui. <button class="linkbtn" type="button" data-act="reader">Qu'il lise seulement</button></p>` : "";
+  if (here.perm === "unavailable") return here.waits > 2 ? `<p class="stamp">Ce Mac lit seulement : ici, l'app Claude ne donne pas à Pulse l'accès aux commandes.</p>` : "";
+  if (r === "reader" || here.perm === "denied") return `<p class="stamp">Ce Mac lit seulement : il ne dit pas ce qui tourne sur lui. <button class="linkbtn" type="button" data-act="${here.perm === "denied" ? "perms" : "allow"}">Le faire parler</button></p>`;
+  return "";
 }
 
 /* ------------------------------------------------------------------ pieces */
@@ -1214,7 +1336,8 @@ function viewMachines() {
   if (jobs.length) rows.push(menuRow("#machines-taches", "Tâches de fond", bad.length ? `${G.watch}<span>${esc(bad.map((f) => `${plural(f.jobs.bad.length, "en échec", "en échec")} sur ${macName(f.mac) || f.mac}`).join(" · "))}</span>` : esc(`${jobs.length} tâches tournent seules sur tes Macs`)));
   if (rows.length) h += `<ul class="rows" style="margin-top:26px">${rows.join("")}</ul>`;
   /* Seen from the Claude desktop app, on a Mac: Pulse can be installed there, and that Mac then speaks for itself. */
-  if (desk && !here.app && here.install === "available") h += `<p class="note">Pour le direct, Pulse s'installe sur ce Mac comme une app. <button class="linkbtn" type="button" data-act="install">Installer Pulse sur ce Mac</button></p>`;
+  h += hereRole();
+  if (desk && !here.app && here.install === "available") h += `<p class="note">Pulse s'installe aussi comme une app sur ce Mac, avec sa fenêtre à elle. <button class="linkbtn" type="button" data-act="install">Installer Pulse sur ce Mac</button></p>`;
   else if (desk && !here.app && here.install === "installed" && desk.install.open) h += `<p class="note">Pulse est installé sur ce Mac. <button class="linkbtn" type="button" data-act="open-app">Ouvrir l'app Pulse</button></p>`;
   if (u && u.longest && u.longest.length) {
     h += `<details data-k="longest"><summary>Les builds les plus longs</summary><ul class="feed">${u.longest.slice(0, 5).map((j) => `<li><span class="mark"></span><span><span class="title">${esc(j.name)}</span><span class="meta">${esc(dur(j.min))} · ${esc(when(j.at))}</span></span></li>`).join("")}</ul></details>`;
@@ -1627,6 +1750,7 @@ function listen(name) {
     loaded.add(name);
     draw();
     trayNow();
+    badgeNow();
   };
   try {
     db.collection(name).onSnapshot(
@@ -1734,6 +1858,7 @@ $("#view").addEventListener("click", (ev) => {
     else if (a === "drop") drop(act.dataset.id);
     else if (a === "refresh") refreshNow();
     else if (a === "allow") allowHere();
+    else if (a === "reader") readOnly();
     else if (a === "perms") managePerms();
     else if (a === "install") installApp(false);
     else if (a === "open-app") installApp(true);

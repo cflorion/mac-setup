@@ -17,7 +17,7 @@ that refreshes it and in the `pulse` skill of Florion's account.
 | the refresh session | cloud scheduled tasks and their last run, plain release notes from recent commits, what a new check verifies, new documents | follows `REFRESH.md`, a few times a day |
 | agents at work | where they are, step by step, while they work; what they changed, decided, put off or need from Florion | the `pulse` skill: at the start of a task, at each step, when they stop to wait for him, and at the end |
 | Florion | answers to the cards, ideas, a line he removes | in the page |
-| a Mac where Pulse is installed | what runs there right now: builds running or waiting, its runners, its background jobs | no AI: the page runs `live.py` every 30 seconds (see "Pulse on a Mac") |
+| the Mac where Pulse is installed as the server | what runs there right now: builds running or waiting, its runners, its background jobs | no AI: the page runs `live.py` every 30 seconds (see "Pulse on a Mac") |
 
 The refresh is one scheduled task, "Mise à jour de Pulse", three times a day.
 It always wakes the same thread of the Mac Setup project, which stays
@@ -106,12 +106,21 @@ Every document carries its own `id` (the last part of its path).
   - `app`: the pace of the window that writes, to check that the feed holds
     while it is hidden: `since` (when the window loaded), `reads` (readings
     since then), `hidden` (those made while the window was hidden).
-  - Instead of all that, `asks` (`allow`, `denied`, `off`) when the app on
-    that Mac may not read it, or `down` (a code) when its reading fails twice
-    in a row, with `exit` (the script's exit code) or `why` (the app's own
-    words for a refusal, paths removed). `live/app` carries them for a Mac
-    whose name is not known yet.
-  - The page calls a feed silent after seven minutes without a write.
+  - Instead of all that, `asks` (`allow`, `denied`, `off`) when the app of a
+    Mac meant to speak may not read it, or `down` (a code) when its reading
+    fails twice in a row. A failed reading says what helps to mend it and nothing else:
+    `exit` (the script's exit code), `errno` (the system error's number when
+    Python could not open the script: 2, no such file, the Mac's checkout
+    predates `live.py`; 1 or 13, the app may not read the folder), `kind`
+    (the name of the Python error, never its text), or `why` (the app's own
+    words for a refusal, paths removed).
+  - Before the script has answered once, the app takes the Mac's name from
+    its host name (`mac-<name>`, set by `make name`), which it may read once
+    allowed. `live/app` carries `asks` and `down` for a server whose name is
+    not known yet: before its first permission, or under another host name.
+  - The page calls a feed silent after seven minutes without a write. It
+    says so for a Mac that holds a post in `posts.txt` (`machines/macs`); a
+    Mac that holds none, a laptop, may sleep without a word.
 
 ## Running it by hand
 
@@ -155,9 +164,20 @@ ten minutes does nothing. The artifact declares the `mcp` capability for the
 
 The same page, installed as an app from the Claude desktop app ("Install as
 app" in the artifact's menu, or the button at the bottom of "Macs et builds"),
-gets a window of its own, an item in the menu bar and, once Florion allows it
-in the app's window, the right to run commands on that Mac. It runs one,
-always the same, every 30 seconds:
+gets a window of its own and a Dock tile that counts what waits for Florion.
+It is one app with two roles, and a new install asks which in its window:
+
+- **Reader**, on any Mac: it shows Pulse, like the phone. It runs nothing,
+  asks for no permission and writes nothing about the Mac.
+- **Server**, on the one Mac that stays on (Gloss): once Florion allows it,
+  it also says what runs on that Mac, for every reader.
+
+The answer is kept in the app (`pulse-role` in its storage: `reader` or
+`feeder`; a Mac that spoke before counts as `feeder`), and both ways back are
+at the bottom of "Macs et builds" in the app's window. "Ce Mac lit seulement"
+stops the readings and deletes what that Mac wrote in `live/`.
+
+The server runs one command, always the same, every 30 seconds:
 
 ```sh
 /usr/bin/python3 ~/code/mac-setup/pulse/live.py
@@ -168,8 +188,9 @@ the builds GitHub has not finished and the Mac each runs on, this Mac's
 runners, its background jobs. It reads runner-pool's own state files, the
 last snapshot of the automations page and GitHub, once a minute, with the
 mark GitHub gave each page last time: while nothing moved, GitHub answers
-"not modified" and counts nothing against the hourly limit. It never lists
-processes, and prints no path, token, log or error text. `--pretty` shows the
+"not modified" and counts nothing against the hourly limit. Those marks are
+the one file it writes, `~/.local/state/pulse-live/github.json`. It never
+lists processes, and prints no path, token, log or error text. `--pretty` shows the
 same answer readably; `--no-github` skips GitHub.
 
 The page rebuilds that answer field by field, then writes it to
@@ -183,14 +204,19 @@ one above.
 What to know before relying on it:
 
 - The permission is Claude's own ("full access": run programs, change
-  files), asked in the app's window, and it is asked again for every new
+  files), asked in the server's window, and it is asked again for every new
   published version of the page. Until Florion allows it again on that Mac,
   the feed stops; the app writes `asks: "allow"` so that the phone says which
   Mac waits. So: change the page rarely, and put what can live in `live.py`
-  there (a `git pull` updates it, no permission asked).
-- The feed lives as long as the app runs. With its menu bar item, closing
-  the window only hides it; after a restart of the Mac, the app has to be
-  opened again.
+  there (a `git pull` updates it, no permission asked). A reader is never
+  asked anything, at any version.
+- The feed lives as long as the server's app runs. With its menu bar item
+  (the count of what waits, asked with the same permission), closing the
+  window only hides it; after a restart of the Mac, the app has to be opened
+  again.
+- Only a Mac that holds a post in `posts.txt` is missed: the phone says when
+  its feed stops, fails or waits for the permission. What the app of a Mac
+  without a post says about itself stays in its own window.
 - The artifact declares the `desktop` capability, and the page lists the two
   permissions it uses (`full-access`, `menu-bar`) in its
   `claude-artifacts-manifest` tag, written by `page/build.py`.
