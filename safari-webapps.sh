@@ -79,7 +79,7 @@ APPLESCRIPT
 echo "==> Safari web apps..."
 for entry in "${WEBAPPS[@]}"; do
   create_webapp "${entry%%|*}" "${entry#*|}" ||
-    manual_step "Safari web app ${entry%%|*}: grant Accessibility to this terminal and re-run make safari-webapps, or open ${entry#*|} in Safari > File > Add to Dock"
+    manual_step "Safari web app ${entry%%|*}: allow this terminal in $("$(dirname "$0")/app-control.sh" pane), then re-run make safari-webapps, or open ${entry#*|} in Safari > File > Add to Dock"
 done
 if (( ${#created[@]} )); then
   manual_step "Sign in once inside ${created[*]} (web app) and accept its notifications there, not in Safari"

@@ -216,7 +216,7 @@ raycast:
 
 # skhd runs the global shortcuts of dotfiles/skhd/skhdrc: Hyper+letter opens an
 # app filling the screen (app-fullscreen, Hyper+F = Finder), Raycast GitHub commands. Needs
-# Accessibility access on first start. FlashSpace, which held Hyper+letter until
+# the permission to control other apps: app-control.sh guides through it. FlashSpace, which held Hyper+letter until
 # 2026-12-07, is stopped here if it is still around.
 skhd: link
 	@echo "==> Starting skhd..."
@@ -226,8 +226,7 @@ skhd: link
 	@# skhd copies the PATH of the shell that installs its service; app-fullscreen lives in ~/.local/bin.
 	@skhd --stop-service 2>/dev/null; skhd --uninstall-service 2>/dev/null; \
 	  PATH="$(HOME)/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" skhd --install-service && skhd --start-service
-	@sleep 2; if ! pgrep -xq skhd; then \
-	  ./manual-step.sh "Hyper shortcuts do nothing: System Settings > Privacy & Security > Accessibility > + > $$(readlink -f "$$(command -v skhd)"), then: make skhd"; fi
+	@sleep 2; ./app-control.sh skhd
 
 
 # Smart symlink: dotfiles/.* -> ~, dotfiles/<dir> -> ~/.config/<dir>
@@ -339,7 +338,7 @@ sim-crash-dismiss:
 		launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist; \
 		sleep 3; \
 		if [ -e $(HOME)/.local/state/sim-crash-dismiss/untrusted ]; then \
-			./manual-step.sh "SimCrashDismiss needs Accessibility" "System Settings > Privacy & Security > Accessibility: turn on SimCrashDismiss"; \
+			./manual-step.sh "SimCrashDismiss needs Accessibility" "$$(./app-control.sh pane): allow SimCrashDismiss (in ~/Applications), for the whole Mac"; \
 		fi; \
 	else \
 		/bin/rm -f $(HOME)/Library/LaunchAgents/io.github.cflorion.sim-crash-dismiss.plist; \
