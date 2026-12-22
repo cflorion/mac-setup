@@ -242,8 +242,8 @@ for item in "$HOME"/*; do
   red "~/$name ($(human "$item")) : ni dans iCloud ni sur GitHub"
 done
 for f in Desktop Documents; do
-  if [[ -L "$HOME/$f" ]] || xattr -p com.apple.icloud.desktop "$HOME/$f" >/dev/null 2>&1 \
-     || [[ -d "$HOME/Library/Mobile Documents/com~apple~CloudDocs/$f" ]]; then
+  # Not the folder inside iCloud Drive: another Mac puts it there (macos/icloud.sh).
+  if [[ "$(defaults read com.apple.finder "FXICloudDrive$f" 2>/dev/null)" == 1 ]]; then
     ok "$f est dans iCloud"
   elif [[ -n "$(find "$HOME/$f" -mindepth 1 -not -name '.DS_Store' -not -name '.localized' -print -quit)" ]]; then
     red "$f n'est pas dans iCloud et n'est pas vide ($(human "$HOME/$f"))"

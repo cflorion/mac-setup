@@ -28,7 +28,7 @@ SIM_CRASH_DISMISS_MACS := old retro
 
 .PHONY: vm-setup vm-test vm-again all install update sync drift leave projects secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast cleanshot sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
-	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-e-ink
+	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-icloud macos-e-ink
 
 all: install
 
@@ -206,6 +206,9 @@ macos-safari:
 
 macos-crash-reporter:
 	@bash -euo pipefail -c 'source ./macos/crash-reporter.sh'
+
+macos-icloud:
+	@bash -euo pipefail -c 'source ./macos/icloud.sh'
 
 macos-e-ink:
 	@bash -euo pipefail -c 'source ./macos/e-ink.sh && killall Finder || true'

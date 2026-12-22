@@ -22,6 +22,7 @@ source "$SCRIPT_DIR/macos/control-center.sh"
 source "$SCRIPT_DIR/macos/pointer.sh"
 source "$SCRIPT_DIR/macos/safari.sh"
 source "$SCRIPT_DIR/macos/crash-reporter.sh"
+source "$SCRIPT_DIR/macos/icloud.sh"
 
 echo "==> Restarting system services"
 killall Finder || true
