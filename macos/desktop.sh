@@ -1,6 +1,21 @@
 echo "==> Configuring menu bar"
-# Auto-hide menu bar: always
-defaults write NSGlobalDomain _HIHideMenuBar -bool true
+# Auto-hide menu bar: never on the Macs that stay at home, not even over a full
+# screen app; always on the travel Mac (Florion's choice, 2026-12-23).
+case "$(cat "$HOME/.config/mac-setup/name" 2>/dev/null || true)" in
+  old | retro | gloss)
+    defaults write NSGlobalDomain _HIHideMenuBar -bool false
+    defaults write NSGlobalDomain AppleMenuBarVisibleInFullscreen -bool true
+    ;;
+  *) defaults write NSGlobalDomain _HIHideMenuBar -bool true ;;
+esac
+# Tell the running apps, as System Settings does; else it waits for a new login.
+osascript -l JavaScript >/dev/null 2>&1 <<'EOF' || true
+ObjC.import('Foundation')
+const center = $.NSDistributedNotificationCenter.defaultCenter
+for (const name of ['AppleInterfaceMenuBarHidingChangedNotification', 'AppleInterfaceFullScreenMenuBarVisibilityChangedNotification']) {
+  center.postNotificationNameObjectUserInfoDeliverImmediately(name, $(), $(), true)
+}
+EOF
 
 # Recent documents, apps, servers: none (0)
 defaults write NSGlobalDomain NSRecentDocumentsLimit -int 0

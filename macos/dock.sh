@@ -1,20 +1,26 @@
 echo "==> Configuring Dock"
-defaults write com.apple.dock magnification -bool false
 defaults write com.apple.dock mineffect -string "genie"
 defaults write com.apple.dock dblclickbehavior -string "Zoom"
 defaults write com.apple.dock minimize-to-application -bool false
-# mac-old, later mac-retro (the home Mac, on a fixed screen) keeps a smaller Dock always shown, on the left;
-# the laptops hide it to save screen space (Florion's choice, 2026-12-16).
-mac_name="$(cat "$HOME/.config/mac-setup/name" 2>/dev/null)"
-if [ "$mac_name" = "old" ] || [ "$mac_name" = "retro" ]; then
-  defaults write com.apple.dock tilesize -int 36
-  defaults write com.apple.dock autohide -bool false
-  defaults write com.apple.dock orientation -string "left"
-else
-  defaults write com.apple.dock tilesize -int 64
-  defaults write com.apple.dock autohide -bool true
-  defaults write com.apple.dock orientation -string "bottom"
-fi
+# The Macs that stay at home (old, later retro, and gloss) always show the Dock,
+# on the right, at the smallest size, magnified to the middle of the slider
+# (both sliders go from 16 to 128). The travel Mac hides it to save screen
+# space (Florion's choice, 2026-12-23).
+case "$(cat "$HOME/.config/mac-setup/name" 2>/dev/null || true)" in
+  old | retro | gloss)
+    defaults write com.apple.dock autohide -bool false
+    defaults write com.apple.dock orientation -string "right"
+    defaults write com.apple.dock tilesize -int 16
+    defaults write com.apple.dock magnification -bool true
+    defaults write com.apple.dock largesize -int 72
+    ;;
+  *)
+    defaults write com.apple.dock autohide -bool true
+    defaults write com.apple.dock orientation -string "bottom"
+    defaults write com.apple.dock tilesize -int 64
+    defaults write com.apple.dock magnification -bool false
+    ;;
+esac
 defaults write com.apple.dock launchanim -bool false
 defaults write com.apple.dock show-process-indicators -bool false
 defaults write com.apple.dock show-recents -bool false
