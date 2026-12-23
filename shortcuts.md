@@ -75,6 +75,14 @@ its window, without macOS native fullscreen (no extra Spaces). Bindings live in
 
 ---
 
+## Screens
+
+| Shortcut | Action |
+|---|---|
+| Hyper+& (the 1 key) | Screen of **mac-gloss** (saved under that name in Screens 5) |
+
+---
+
 ## Raycast
 
 | Shortcut | Action |

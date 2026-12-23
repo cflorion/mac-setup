@@ -23,6 +23,10 @@ cmd + ctrl + alt + shift - f : app-fullscreen com.apple.finder
 # to allow commands from other apps.
 cmd + ctrl + alt + shift - x : open "cleanshot://open-history"
 
+# The other Macs in Screens 5, by the name saved there (the password stays in
+# Screens). Number row by key code, since AZERTY types "&" there: 0x12 "1".
+cmd + ctrl + alt + shift - 0x12 : open "screens://mac-gloss"
+
 # Raycast commands, opened by deeplink so no hotkey lives in Raycast's settings.
 # Symbol keys are key codes (physical keys), named here as on the French AZERTY
 # layout: 0x2C "=", 0x2F ":", 0x2E ",", 0x2B ";".
