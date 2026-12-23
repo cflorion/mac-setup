@@ -123,6 +123,9 @@ cask "ladybird"
 
 # --- Keyboard & display ---
 cask "karabiner-elements"
+# Dictation, on every Mac (Florion, 2026-12-23): speech to text by a model that
+# runs on the Mac. A tap on left ⌥ sends its shortcut ⌃⌥⌘D (karabiner.json).
+cask "handy"
 
 # --- Utilities ---
 cask "android-platform-tools"
