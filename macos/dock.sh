@@ -16,6 +16,10 @@ case "$(cat "$HOME/.config/mac-setup/name" 2>/dev/null || true)" in
     ;;
   *)
     defaults write com.apple.dock autohide -bool true
+    # Shown the moment the pointer touches the edge: no wait, no slide
+    # (Florion, 2026-12-23).
+    defaults write com.apple.dock autohide-delay -float 0
+    defaults write com.apple.dock autohide-time-modifier -float 0
     defaults write com.apple.dock orientation -string "bottom"
     defaults write com.apple.dock tilesize -int 64
     defaults write com.apple.dock magnification -bool false
