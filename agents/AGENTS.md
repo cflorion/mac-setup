@@ -51,6 +51,19 @@ Florion can switch agents without losing anything.
   for this, and do not commit it into the project's own repository. Changes
   are committed and pushed for you every 15 minutes.
 
+## Asking Florion a question
+
+Florion follows every agent in one place, Pulse, and may not see a question
+left in a conversation (his choice, 24 December 2026).
+
+- When you need him to choose or decide and you have Pulse's `ask` tool, ask
+  there: one question, two to four short choices, in plain French. Do not
+  also ask it in the conversation.
+- When you do not have that tool, or it says the question was not sent, ask in
+  the conversation as usual.
+- Never answer one of his questions yourself. For a step that cannot be
+  undone, get his yes in the conversation too.
+
 ## Florion's machines (Tailscale)
 
 All devices are on one tailnet; reach them as `<name>` or
