@@ -11,7 +11,8 @@ The same hourly look finds jobs that have waited for a Mac for over two hours.
 A problem seen twice in a row is sent to the workflow runners-alert.yml of the
 private repository cflorion/runnerbar (mac-setup is public): it opens an issue
 that mentions Florion, so GitHub notifies by email and in its phone app, and
-closes it when all is well again. The Mac that holds the "builds" post also
+closes it when all is well again. The next look checks that the issue exists;
+if not, it sends again and shows a notification on this Mac. The Mac that holds the "builds" post also
 writes the time in that repository's variable RUNNERS_BEAT: the same workflow
 warns when that Mac goes silent. `watch.py --show` prints the details.
 System Python, no package. No AI.
@@ -37,6 +38,7 @@ PAUSE_LIMIT = 24 * 3600        # a pause forgotten for a day is a problem
 DAY_LIMIT = int(os.environ.get("RUNNERS_DAY_LIMIT", "100"))
 MONTH_LIMIT = int(os.environ.get("RUNNERS_MONTH_LIMIT", "1000"))
 CREDIT_EVERY = 55 * 60
+CONFIRM_AFTER = 5 * 60       # GitHub had time to open the issue
 WAIT_LIMIT = 2 * 3600        # a job waiting for a Mac longer than that is stuck
 
 
@@ -250,6 +252,38 @@ def send(action, key, mac, title="", body=""):
         raise RuntimeError(f"alert not sent: {done.stderr.strip()[:200]}")
 
 
+def bot_issues():
+    return api(f"repos/{REPO}/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100")
+
+
+def notify_here(text):
+    subprocess.run(["osascript", "-e", "on run argv", "-e",
+                    'display notification (item 1 of argv) with title "Runners GitHub"',
+                    "-e", "end run", text], capture_output=True, timeout=30)
+
+
+def confirm(open_problems, now, mac, issues=bot_issues, notify=notify_here):
+    """Checks that each alert sent did become an issue; if not, it goes again.
+
+    GitHub accepts the request even when its machines then refuse to run the
+    workflow, for example once the account's minutes are used up and blocked.
+    """
+    pending = {key: entry for key, entry in open_problems.items()
+               if entry["sent"] and now - entry.get("sent_at", now) >= CONFIRM_AFTER}
+    if not pending:
+        return
+    known = issues()
+    for key, entry in pending.items():
+        marker = f"<!-- runners-alert:{key}-{mac} -->"
+        if any(marker in (one.get("body") or "") and
+               (one["state"] == "open" or stamp(one["created_at"]) >= entry["sent_at"] - 60)
+               for one in known):
+            del entry["sent_at"]  # arrived: nothing left to check
+        else:
+            entry["sent"] = False
+            notify(entry["title"])
+
+
 def settle(open_problems, found, mac, sender=send, scope=None):
     """Compares what is wrong now with what was; sends what changed."""
     for key, (title, body, detail) in found.items():
@@ -257,7 +291,7 @@ def settle(open_problems, found, mac, sender=send, scope=None):
         entry.update(seen=entry["seen"] + 1, title=title, body=body, detail=detail)
         if entry["seen"] >= SEEN_BEFORE_ALERT and not entry["sent"]:
             sender("open", key, mac, title, body)
-            entry["sent"] = True
+            entry.update(sent=True, sent_at=time.time())
     for key in [k for k in open_problems if k not in found and (scope is None or k in scope)]:
         if open_problems[key]["sent"]:
             sender("close", key, mac)
@@ -302,6 +336,7 @@ def main():
         except Exception as error:  # one failing check never hides the others
             failures.append(str(error))
 
+    attempt(lambda: confirm(problems, now, mac))
     attempt(lambda: settle(problems, service_problems(now, mac), mac,
                            scope=("ioniontv", "runner-pool")))
     if holds("builds"):

@@ -68,5 +68,17 @@ class Watch(unittest.TestCase):
         with self.assertRaises(RuntimeError): watch.settle(problems, bad, "gloss", broken)
         self.assertFalse(problems["ioniontv"]["sent"])
 
+    def test_an_alert_that_never_arrived_goes_again(self):
+        def ask(issues, sent_at=NOW - 600):
+            problems, shown = {"a": {"seen": 2, "sent": True, "sent_at": sent_at, "title": "t"}}, []
+            watch.confirm(problems, NOW, "gloss", lambda: issues, shown.append)
+            return problems["a"]["sent"], shown
+        issue = {"body": "x <!-- runners-alert:a-gloss -->", "state": "open", "created_at": "2026-12-01T00:00:00Z"}
+        self.assertEqual(ask([issue]), (True, []))
+        self.assertEqual(ask([]), (False, ["t"]))
+        self.assertEqual(ask([{**issue, "state": "closed"}]), (False, ["t"]))  # an older alert
+        self.assertEqual(ask([{**issue, "state": "closed", "created_at": "2026-12-26T11:51:00Z"}]), (True, []))
+        self.assertEqual(ask([], NOW - 60), (True, []))  # too early to tell
+
 
 unittest.main()
