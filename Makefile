@@ -32,7 +32,7 @@ EYE_BREAK_MAC := mat
 
 .PHONY: vm-setup vm-test vm-again all install update sync drift leave projects secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast cleanshot sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status runners-watch runners-watch-show cleanup cleanup-report cleanup-apply cleanup-auto automations \
-	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-icloud macos-e-ink
+	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-icloud macos-dns macos-e-ink
 
 all: install
 
@@ -213,6 +213,9 @@ macos-crash-reporter:
 
 macos-icloud:
 	@bash -euo pipefail -c 'source ./macos/icloud.sh'
+
+macos-dns:
+	@bash -euo pipefail -c 'manual_step() { ./manual-step.sh "$$@"; }; source ./macos/dns.sh'
 
 macos-e-ink:
 	@bash -euo pipefail -c 'source ./macos/e-ink.sh && killall Finder || true'
