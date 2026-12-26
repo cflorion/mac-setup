@@ -11,6 +11,7 @@ URLS=(
   https://v3x.club/
   https://www.yggreborn.org/
   https://zxxclub.com/
+  https://draupnirr.xyz/
 )
 
 # Seulement sur mac-gloss (comme TRACKERS_MAC dans le Makefile) : un agent
@@ -25,7 +26,13 @@ mkdir -p "$STATE_DIR"
 [[ "${1:-}" == "--force" ]] || [[ "$(cat "$STAMP" 2>/dev/null)" != "$TODAY" ]] || exit 0
 
 # Pas de réseau : on ne tamponne pas, le prochain passage horaire réessaiera.
-curl -sfI --max-time 10 https://c411.org/ >/dev/null || { echo "$(date) offline, retry later"; exit 0; }
+# Un seul site qui répond suffit : la box en bloque certains (c411.org, yggreborn.org
+# résolus en 127.0.0.1), et tester celui-là seul faisait croire à une panne.
+online=0
+for url in "${URLS[@]}"; do
+  if curl -sfI --max-time 10 "$url" >/dev/null; then online=1; break; fi
+done
+(( online )) || { echo "$(date) offline, retry later"; exit 0; }
 
 # -g : ouvre en arrière-plan sans voler le focus.
 open -g -a Safari "${URLS[@]}" && echo "$TODAY" > "$STAMP" && echo "$(date) opened ${#URLS} trackers"
