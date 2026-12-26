@@ -15,8 +15,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # one fails and lists the failures at the end. The App Store
 # apps are only checked, last: make mas needs a manual sign-in and downloads
 # Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects agents skhd macos cleanshot raycast wezterm eye-break msga runnerbar ditherbuster runners cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
-UPDATE_STEPS := retired brew node link secrets projects agents skhd macos cleanshot eye-break ditherbuster automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects agents skhd macos cleanshot raycast wezterm eye-break msga runnerbar ditherbuster runners runners-watch cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
+UPDATE_STEPS := retired brew node link secrets projects agents skhd macos cleanshot eye-break ditherbuster runners-watch automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
 
 # The tracker visits run on Glossy only, by name, not role (Florion's choice,
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
@@ -31,7 +31,7 @@ SIM_CRASH_DISMISS_MACS := old retro
 EYE_BREAK_MAC := mat
 
 .PHONY: vm-setup vm-test vm-again all install update sync drift leave projects secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast cleanshot sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
-	runnerbar ditherbuster runners runners-on runners-off runners-status cleanup cleanup-report cleanup-apply cleanup-auto automations \
+	runnerbar ditherbuster runners runners-on runners-off runners-status runners-watch runners-watch-show cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-icloud macos-e-ink
 
 all: install
@@ -401,6 +401,25 @@ runners-off:
 
 runners-status:
 	@bash ./runners/runner-pool.sh status
+
+# Warns Florion when the runners of a home Mac stop, or when GitHub's own
+# machines do the work (runners/watch.py). Home Macs only: Mat runs no builds.
+RUNNERS_WATCH_MACS := gloss old retro
+RUNNERS_WATCH_PLIST := $(HOME)/Library/LaunchAgents/io.github.cflorion.runners-watch.plist
+
+runners-watch:
+	@echo "==> Installing the runners' watch..."
+	@launchctl bootout gui/$$(id -u) $(RUNNERS_WATCH_PLIST) 2>/dev/null || true
+	@case " $(RUNNERS_WATCH_MACS) " in \
+		*" $$(cat $(HOME)/.config/mac-setup/name 2>/dev/null) "*) \
+			mkdir -p $(HOME)/Library/LaunchAgents; \
+			sed "s|__HOME__|$(HOME)|g" launchd/io.github.cflorion.runners-watch.plist > $(RUNNERS_WATCH_PLIST); \
+			launchctl bootstrap gui/$$(id -u) $(RUNNERS_WATCH_PLIST);; \
+		*) /bin/rm -f $(RUNNERS_WATCH_PLIST); echo "  Not a build Mac: nothing to watch.";; \
+	esac
+
+runners-watch-show:
+	@/usr/bin/python3 ./runners/watch.py --show
 
 # Weekly housekeeping (cleanup/mac-cleanup.sh): build caches, simulators,
 # Docker images, git-ignored artifacts/ and build/ folders and Trash items

@@ -1,0 +1,67 @@
+# Warns Florion when GitHub builds stop running on the Macs. runners/watch.py,
+# on a home Mac, sends what is wrong; every hour this also checks that the Mac
+# still gives news. An alert is an issue that mentions Florion: GitHub notifies
+# by email and in its phone app, and the issue closes when all is well again.
+# This repository is public, so these minutes are free, and so is what is
+# written here: no private name.
+name: Runners alert
+
+on:
+  repository_dispatch:
+    types: [runners-alert]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency:
+  group: runners-alert-${{ github.event.client_payload.key || 'silent' }}
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      EVENT: ${{ github.event_name }}
+      BEAT: ${{ vars.RUNNERS_BEAT }}
+      ACTION: ${{ github.event.client_payload.action }}
+      KEY: ${{ github.event.client_payload.key }}
+      TITLE: ${{ github.event.client_payload.title }}
+      BODY: ${{ github.event.client_payload.body }}
+    steps:
+      - name: Open or close the alert
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != repository_dispatch ]]; then
+            [[ "$BEAT" =~ ^[0-9]+$ ]] || { echo "No Mac has given news yet."; exit 0; }
+            age=$(( $(date +%s) - BEAT ))
+            echo "Last news: $((age / 60)) min ago."
+            KEY=silent
+            if ((age > 7200)); then
+              ACTION=open
+              TITLE="Le Mac des builds ne donne plus de nouvelles"
+              BODY="Dernier signe : il y a $((age / 3600)) h. Il est éteint, sans réseau, ou sa surveillance est arrêtée : les builds attendent, ou passent sur les machines de GitHub."
+            else
+              ACTION=close
+            fi
+          fi
+          marker="<!-- runners-alert:${KEY} -->"
+          number=$(gh api "repos/$GH_REPO/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" |
+            jq -r --arg m "$marker" '[.[] | select((.body // "") | contains($m)) | .number] | first // empty')
+          case "$ACTION" in
+            open)
+              [[ -z "$number" ]] || { echo "Already open: #$number"; exit 0; }
+              jq -n --arg title "⚠️ $TITLE" --arg body "@$GITHUB_REPOSITORY_OWNER $BODY"$'\n\n'"Pour le détail, sur le Mac : \`make -C ~/code/mac-setup runners-watch-show\`"$'\n\n'"$marker" \
+                '{title: $title, body: $body}' | gh api "repos/$GH_REPO/issues" --input - --jq .html_url
+              ;;
+            close)
+              [[ -n "$number" ]] || exit 0
+              gh api "repos/$GH_REPO/issues/$number/comments" -f body="@$GITHUB_REPOSITORY_OWNER C'est rétabli." --jq .html_url
+              gh api -X PATCH "repos/$GH_REPO/issues/$number" -f state=closed --jq .state
+              ;;
+            *) echo "Unknown action"; exit 1 ;;
+          esac

@@ -1,6 +1,8 @@
 [
   {"label": "io.github.cflorion.runner-pool", "name": "Runners GitHub", "where": "Gloss et Retro",
    "what": "Prend les builds GitHub des projets. Gloss passe en premier, Retro prend le surplus."},
+  {"label": "io.github.cflorion.runners-watch", "name": "Surveillance des runners", "where": "Gloss et Retro",
+   "what": "Prévient par GitHub quand un service de builds s'arrête ou que GitHub fait le travail à sa place."},
   {"label": "io.github.cflorion.agent-memory-sync", "name": "Synchro de la mémoire des agents",
    "what": "Enregistre et envoie la mémoire commune de Claude et Codex."},
   {"label": "io.github.cflorion.automations", "name": "Page des automatisations",

@@ -21,6 +21,7 @@
 #   install     write the LaunchAgent, register the groups in RunnerBar, start
 #   uninstall   stop, remove idle registrations, remove the LaunchAgent
 #   status      what is on, what runs
+#   health      one line per problem ("ID reason"), nothing when all is well
 #   on | off    take jobs on this Mac or not (off lets running jobs finish)
 #   control     RunnerBar adapter: control pause|resume
 #   run         what launchd runs
@@ -434,6 +435,37 @@ status() {
   done < <(groups)
 }
 
+# Read by runners/watch.py. A Mac that stands by, or a group whose slots all
+# work, is healthy; "paused" says since when nobody takes this Mac's jobs.
+health() {
+  local id scope slots labels n slot free file
+  [[ -n "$(groups)" ]] || return 0
+  if ! launchctl print "gui/$(id -u)/${label}" >/dev/null 2>&1; then
+    printf 'service stopped\n'
+    return 0
+  fi
+  if [[ "$(mode)" != on ]]; then
+    [[ -f "$mode_file" ]] && printf 'service paused %s\n' "$(stat -f %m "$mode_file" 2>/dev/null || stat -c %Y "$mode_file")"
+    return 0
+  fi
+  while read -r id scope slots labels; do
+    file="$state/runnerbar/$id.json"
+    if [[ ! -f "$file" || -n "$(find "$file" -mmin +5 2>/dev/null)" ]]; then
+      printf '%s stuck\n' "$id"
+      continue
+    fi
+    free=0
+    for ((n = 1; n <= slots; n++)); do
+      slot="$(role)-${id}-${n}"
+      if [[ -f "$state/slots/$slot.runner" ||
+        "$(cat "$state/slots/$slot.error" 2>/dev/null)" == standby ]]; then
+        free=$((free + 1))
+      fi
+    done
+    ((free > 0)) || printf '%s unregistered\n' "$id"
+  done < <(groups)
+}
+
 control() {
   case "${1:-}" in
     pause)
@@ -452,13 +484,14 @@ case "${1:-}" in
   install) install ;;
   uninstall) uninstall ;;
   status) status ;;
+  health) health ;;
   on) set_mode on; printf 'runner-pool: on\n' ;;
   off) set_mode off; printf 'runner-pool: off (running jobs finish)\n' ;;
   control) shift; control "$@" ;;
   run) run ;;
   hook) hook "${2:-}" ;;
   *)
-    printf 'Usage: %s install|uninstall|status|on|off|control|run\n' "$0" >&2
+    printf 'Usage: %s install|uninstall|status|health|on|off|control|run\n' "$0" >&2
     exit 64
     ;;
 esac
