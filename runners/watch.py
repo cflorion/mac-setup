@@ -7,14 +7,13 @@ machines in silence, until GitHub warned that the included minutes were used up.
 Every 10 minutes (LaunchAgent io.github.cflorion.runners-watch) this looks at
 the runner services of this Mac, and once an hour at how many minutes GitHub's
 own machines spent on the account's private repositories, whatever the reason.
-A problem seen twice in a row is sent to the workflow runners-alert.yml of this
-public repository, where minutes are free: it opens an issue that mentions
-Florion, so GitHub notifies him by email and in its phone app, and closes it
-when all is well again. The Mac that holds the "builds" post also writes the time in the
-variable RUNNERS_BEAT: the same workflow warns when that Mac goes silent.
-
-The issues are public: they name no private organisation or repository that this
-public repository does not already name. `watch.py --show` prints the details.
+The same hourly look finds jobs that have waited for a Mac for over two hours.
+A problem seen twice in a row is sent to the workflow runners-alert.yml of the
+private repository cflorion/runnerbar (mac-setup is public): it opens an issue
+that mentions Florion, so GitHub notifies by email and in its phone app, and
+closes it when all is well again. The Mac that holds the "builds" post also
+writes the time in that repository's variable RUNNERS_BEAT: the same workflow
+warns when that Mac goes silent. `watch.py --show` prints the details.
 System Python, no package. No AI.
 """
 import datetime as dt
@@ -28,7 +27,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 HOME = Path.home()
-REPO = "cflorion/mac-setup"
+REPO = "cflorion/runnerbar"
 STATE = Path(os.environ.get("RUNNERS_WATCH_STATE",
                             HOME / ".local/state/runners-watch/state.json"))
 IONIONTV_VIEW = Path(os.environ.get("IONIONTV_VIEW", HOME / ".chezion/vue-runners.json"))
@@ -38,6 +37,7 @@ PAUSE_LIMIT = 24 * 3600        # a pause forgotten for a day is a problem
 DAY_LIMIT = int(os.environ.get("RUNNERS_DAY_LIMIT", "100"))
 MONTH_LIMIT = int(os.environ.get("RUNNERS_MONTH_LIMIT", "1000"))
 CREDIT_EVERY = 55 * 60
+WAIT_LIMIT = 2 * 3600        # a job waiting for a Mac longer than that is stuck
 
 
 def run(*args, timeout=60):
@@ -179,7 +179,7 @@ def refresh_minutes(now, runs):
     return month
 
 
-def credit_problems(now, month, runs, public_text):
+def credit_problems(now, month, runs):
     def total(start):
         by_repo = {}
         for one in runs.values():
@@ -188,12 +188,8 @@ def credit_problems(now, month, runs, public_text):
         return by_repo
 
     def describe(by_repo):
-        shown = {}
-        for slug, minutes in by_repo.items():
-            name = slug.split("/")[1] if slug in public_text else "autres projets"
-            shown[name] = shown.get(name, 0) + minutes
-        return ", ".join(f"{name} {minutes}" for name, minutes in
-                         sorted(shown.items(), key=lambda item: -item[1]))
+        return ", ".join(f"{slug.split('/')[1]} {minutes}" for slug, minutes in
+                         sorted(by_repo.items(), key=lambda item: -item[1]))
 
     found = {}
     day, whole = total(now - 86400), total(month)
@@ -210,6 +206,37 @@ def credit_problems(now, month, runs, public_text):
             f"({describe(whole)}).",
             f"mois : {whole}")
     return found
+
+
+# --- Jobs that wait for a Mac nobody turned on
+
+def waiting_jobs(now, jobs):
+    """Jobs asked of our own Macs and still waiting after WAIT_LIMIT."""
+    return [job for job in jobs
+            if job["status"] == "queued" and "self-hosted" in job.get("labels", [])
+            and now - stamp(job["created_at"]) > WAIT_LIMIT]
+
+
+def waiting_problems(now, conf_text):
+    scopes = {line.split()[1] for line in conf_text.splitlines()
+              if len(line.split()) > 1 and not line.lstrip().startswith("#")}
+    repos = {scope[5:] for scope in scopes if scope.startswith("repo:")} | {"cflorion/ioniontv"}
+    for org in (scope[4:] for scope in scopes if scope.startswith("org:")):
+        repos |= {repo["full_name"] for repo in api(f"orgs/{org}/repos?sort=pushed&per_page=30")
+                  if now - stamp(repo["pushed_at"]) < 60 * 86400}
+    stuck = []
+    for slug in sorted(repos):
+        for status in ("queued", "in_progress"):
+            for one in api(f"repos/{slug}/actions/runs?status={status}&per_page=50")["workflow_runs"]:
+                jobs = api(f"repos/{slug}/actions/runs/{one['id']}/jobs?per_page=100")["jobs"]
+                for job in waiting_jobs(now, jobs):
+                    stuck.append(f"{slug.split('/')[1]}, {one['name']} : {job['name']}")
+    if not stuck:
+        return {}
+    return {"waiting": (
+        "Des tâches attendent un Mac depuis plus de 2 heures",
+        "Aucun Mac allumé ne prend ces tâches :\n\n" + "\n".join(f"- {one}" for one in stuck[:10]),
+        "; ".join(stuck))}
 
 
 # --- Sending: once when a problem lasts, once when it is over
@@ -284,14 +311,21 @@ def main():
                 runs = state.setdefault("runs", {})
                 month = refresh_minutes(now, runs)
                 state["credit_at"] = now
-                public = (HERE.parent / "projects.sh").read_text()
-                found = credit_problems(now, month, runs, public)
+                found = credit_problems(now, month, runs)
                 for key in found:
                     # An hourly total needs no second look. On the very first
                     # count, what is already spent is history, not news.
                     problems.setdefault(key, {"seen": SEEN_BEFORE_ALERT - 1, "sent": first})
                 settle(problems, found, mac, scope=("credit-day", "credit-month"))
             attempt(credit)
+
+            def waiting():
+                conf = HOME / ".config/mac-setup/runners.conf"
+                found = waiting_problems(now, conf.read_text() if conf.exists() else "")
+                for key in found:
+                    problems.setdefault(key, {"seen": SEEN_BEFORE_ALERT - 1, "sent": False})
+                settle(problems, found, mac, scope=("waiting",))
+            attempt(waiting)
         # Last, and only when the checks could run: a watcher that cannot see
         # anything any more must look silent, not healthy.
         if not failures:

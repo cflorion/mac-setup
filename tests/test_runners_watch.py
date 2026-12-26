@@ -25,7 +25,6 @@ class Watch(unittest.TestCase):
     def test_pool(self):
         self.assertIsNone(watch.pool_problem(NOW, []))
         self.assertIn("2 groupe", watch.pool_problem(NOW, ["secret-org stuck", "b unregistered"]))
-        self.assertNotIn("secret", watch.pool_problem(NOW, ["secret-org stuck"]))
         self.assertIsNone(watch.pool_problem(NOW, [f"service paused {NOW - 60}"]))
         self.assertIn("pause", watch.pool_problem(NOW, [f"service paused {NOW - 90000}"]))
 
@@ -37,15 +36,22 @@ class Watch(unittest.TestCase):
         self.assertEqual(watch.job_minutes({**job, "runner_group_name": "Default"}), 0)
         self.assertEqual(watch.job_minutes({**job, "conclusion": "skipped"}), 0)
 
-    def test_credit_names_only_public_projects(self):
+    def test_credit(self):
         runs = {"1": {"repo": "me/known", "at": NOW - 60, "min": 80},
                 "2": {"repo": "me/private-one", "at": NOW - 60, "min": 40},
                 "3": {"repo": "me/known", "at": NOW - 10 * 86400, "min": 900}}
-        found = watch.credit_problems(NOW, NOW - 20 * 86400, runs, '"me/known"')
+        found = watch.credit_problems(NOW, NOW - 20 * 86400, runs)
         self.assertEqual(set(found), {"credit-day", "credit-month"})
         for _, body, _ in found.values():
             self.assertIn("known", body)
-            self.assertNotIn("private-one", body)
+
+    def test_waiting(self):
+        job = {"status": "queued", "labels": ["self-hosted", "x"], "created_at": "2026-12-26T09:00:00Z"}
+        ask = lambda **change: len(watch.waiting_jobs(NOW, [{**job, **change}]))
+        self.assertEqual(ask(), 1)
+        self.assertEqual(ask(created_at="2026-12-26T11:00:00Z"), 0)
+        self.assertEqual(ask(labels=["ubuntu-latest"]), 0)
+        self.assertEqual(ask(status="in_progress"), 0)
 
     def test_one_alert_then_one_end(self):
         sent, problems, bad = [], {}, {"ioniontv": ("t", "b", "d")}
