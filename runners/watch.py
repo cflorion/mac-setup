@@ -39,6 +39,7 @@ DAY_LIMIT = int(os.environ.get("RUNNERS_DAY_LIMIT", "100"))
 MONTH_LIMIT = int(os.environ.get("RUNNERS_MONTH_LIMIT", "1000"))
 CREDIT_EVERY = 55 * 60
 CONFIRM_AFTER = 5 * 60       # GitHub had time to open the issue
+RESEND_EVERY = 6 * 3600      # an alert that got lost once is not sent every 10 minutes
 WAIT_LIMIT = 2 * 3600        # a job waiting for a Mac longer than that is stuck
 
 
@@ -269,7 +270,8 @@ def confirm(open_problems, now, mac, issues=bot_issues, notify=notify_here):
     workflow, for example once the account's minutes are used up and blocked.
     """
     pending = {key: entry for key, entry in open_problems.items()
-               if entry["sent"] and now - entry.get("sent_at", now) >= CONFIRM_AFTER}
+               if entry["sent"] and now - entry.get("sent_at", now) >=
+               (RESEND_EVERY if entry.get("lost") else CONFIRM_AFTER)}
     if not pending:
         return
     known = issues()
@@ -280,7 +282,7 @@ def confirm(open_problems, now, mac, issues=bot_issues, notify=notify_here):
                for one in known):
             del entry["sent_at"]  # arrived: nothing left to check
         else:
-            entry["sent"] = False
+            entry.update(sent=False, lost=True)
             notify(entry["title"])
 
 

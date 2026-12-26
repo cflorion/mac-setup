@@ -69,8 +69,8 @@ class Watch(unittest.TestCase):
         self.assertFalse(problems["ioniontv"]["sent"])
 
     def test_an_alert_that_never_arrived_goes_again(self):
-        def ask(issues, sent_at=NOW - 600):
-            problems, shown = {"a": {"seen": 2, "sent": True, "sent_at": sent_at, "title": "t"}}, []
+        def ask(issues, sent_at=NOW - 600, **more):
+            problems, shown = {"a": {"seen": 2, "sent": True, "sent_at": sent_at, "title": "t", **more}}, []
             watch.confirm(problems, NOW, "gloss", lambda: issues, shown.append)
             return problems["a"]["sent"], shown
         issue = {"body": "x <!-- runners-alert:a-gloss -->", "state": "open", "created_at": "2026-12-01T00:00:00Z"}
@@ -79,6 +79,8 @@ class Watch(unittest.TestCase):
         self.assertEqual(ask([{**issue, "state": "closed"}]), (False, ["t"]))  # an older alert
         self.assertEqual(ask([{**issue, "state": "closed", "created_at": "2026-12-26T11:51:00Z"}]), (True, []))
         self.assertEqual(ask([], NOW - 60), (True, []))  # too early to tell
+        self.assertEqual(ask([], lost=True), (True, []))  # already said, again in six hours
+        self.assertEqual(ask([], NOW - 7 * 3600, lost=True), (False, ["t"]))
 
 
 unittest.main()
