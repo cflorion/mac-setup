@@ -174,7 +174,7 @@ def refresh_minutes(now, runs):
                     if len(more) < 100:
                         break
                     jobs_page += 1
-                runs[key] = {"repo": slug, "at": stamp(one["run_started_at"]),
+                runs[key] = {"repo": slug, "name": one["name"], "at": stamp(one["run_started_at"]),
                              "min": sum(map(job_minutes, jobs))}
             if len(batch) < 100:
                 break
@@ -184,29 +184,34 @@ def refresh_minutes(now, runs):
 
 def credit_problems(now, month, runs):
     def total(start):
-        by_repo = {}
+        by_task = {}
         for one in runs.values():
             if one["at"] >= start and one["min"]:
-                by_repo[one["repo"]] = by_repo.get(one["repo"], 0) + one["min"]
-        return by_repo
+                task = one["repo"].split("/")[1] + (f", {one['name']}" if one.get("name") else "")
+                by_task[task] = by_task.get(task, 0) + one["min"]
+        return by_task
 
-    def describe(by_repo):
-        return ", ".join(f"{slug.split('/')[1]} {minutes}" for slug, minutes in
-                         sorted(by_repo.items(), key=lambda item: -item[1]))
+    def describe(by_task):
+        tasks = sorted(by_task.items(), key=lambda item: -item[1])
+        lines = [f"- {task} : {minutes} min" for task, minutes in tasks[:5]]
+        if tasks[5:]:
+            lines.append(f"- le reste : {sum(minutes for _, minutes in tasks[5:])} min")
+        return "\n".join(lines)
 
     found = {}
     day, whole = total(now - 86400), total(month)
     if sum(day.values()) >= DAY_LIMIT:
         found["credit-day"] = (
             "GitHub fait beaucoup de travail à la place de tes Macs",
-            f"Au moins {DAY_LIMIT} minutes en 24 heures sur les machines de GitHub "
-            f"({describe(day)}). D'habitude, presque tout tourne sur tes Macs.",
+            f"{sum(day.values())} minutes en 24 heures sur les machines de GitHub. "
+            "Soit une tâche y va toujours et a beaucoup tourné, soit un Mac n'a pas pris "
+            f"les siennes :\n\n{describe(day)}",
             f"24 h : {day}")
     if sum(whole.values()) >= MONTH_LIMIT:
         found["credit-month"] = (
             "La moitié de tes minutes GitHub du mois est consommée",
-            f"Environ {sum(whole.values())} minutes sur 2 000 depuis le 1er du mois "
-            f"({describe(whole)}).",
+            f"Environ {sum(whole.values())} minutes sur 2 000 depuis le 1er du mois :"
+            f"\n\n{describe(whole)}",
             f"mois : {whole}")
     return found
 

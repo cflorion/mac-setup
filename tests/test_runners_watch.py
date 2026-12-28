@@ -38,12 +38,13 @@ class Watch(unittest.TestCase):
 
     def test_credit(self):
         runs = {"1": {"repo": "me/known", "at": NOW - 60, "min": 80},
-                "2": {"repo": "me/private-one", "at": NOW - 60, "min": 40},
+                "2": {"repo": "me/private-one", "name": "Browser trial", "at": NOW - 60, "min": 40},
                 "3": {"repo": "me/known", "at": NOW - 10 * 86400, "min": 900}}
         found = watch.credit_problems(NOW, NOW - 20 * 86400, runs)
         self.assertEqual(set(found), {"credit-day", "credit-month"})
         for _, body, _ in found.values():
             self.assertIn("known", body)
+            self.assertIn("- private-one, Browser trial : 40 min", body)
 
     def test_waiting(self):
         job = {"status": "queued", "labels": ["self-hosted", "x"], "created_at": "2026-12-26T09:00:00Z"}
