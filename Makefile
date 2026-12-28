@@ -26,10 +26,6 @@ TRACKERS_MAC := gloss
 # crash dialogs there and is removed elsewhere.
 SIM_CRASH_DISMISS_MACS := old retro gloss
 
-# OrbStack shows nothing at all here (Florion, 2026-12-28); elsewhere the app starts
-# at login as usual.
-ORBSTACK_HIDDEN_MACS := gloss
-
 # EyeBreak (eye breaks) belongs on Mat only and is removed elsewhere (Florion's
 # choice, 2026-12-22).
 EYE_BREAK_MAC := mat
@@ -103,10 +99,9 @@ projects:
 	@echo "==> Projects and their background jobs..."
 	@bash ./projects.sh
 
-# OrbStack comes back after a restart: the engine alone, invisible, on
-# ORBSTACK_HIDDEN_MACS; the app elsewhere
+# OrbStack always on and out of sight, on every Mac: the engine without the app
 orbstack:
-	@./orbstack.sh $(if $(filter $(ORBSTACK_HIDDEN_MACS),$(shell ./machine-name.sh get)),hidden,app)
+	@./orbstack.sh
 
 # Before erasing this Mac: saves unpushed work of private repos on GitHub,
 # then says "Tu peux effacer ce Mac" or lists what exists only here.
