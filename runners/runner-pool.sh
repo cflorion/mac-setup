@@ -136,7 +136,7 @@ docker_ready() {
 note() {
   local error=$1 first
   case "$error" in
-    '') ;;
+    '') printf 'Démarrage…' ;;
     standby)
       first=$("$here/../posts.sh" holder builds 2>/dev/null || true)
       printf 'En renfort, quand mac-%s est occupé' "${first:-?}" ;;
@@ -329,11 +329,19 @@ write_states() {
     if [[ "$(mode)" != on ]]; then
       status=paused
       message='En pause'
+    elif [[ ! -x "$template/run.sh" ]]; then
+      # First switch to on: the runner is still being downloaded.
+      status=running
+      message='Premier démarrage, téléchargement en cours…'
+      if [[ -n "${download_failed:-}" ]]; then
+        status=degraded
+        message='Téléchargement impossible, nouvel essai…'
+      fi
     elif ((online > 0)); then
       status=running
     else
-      # Standing by for the first Mac is normal, not a fault.
-      [[ "$error" == standby ]] && status=running || status=degraded
+      # Standing by for the first Mac is normal, not a fault; so is starting.
+      [[ -z "$error" || "$error" == standby ]] && status=running || status=degraded
       message=$(note "$error")
     fi
     file="$state/runnerbar/$id.json"
@@ -342,8 +350,8 @@ write_states() {
       --arg message "$message" --arg name "${scope#*:}" --arg url "$(actions_url "$scope")" \
       '{schema_version: 1, updated_at: $updated, service: ({status: $status} + if $message == "" then {} else {message: $message} end),
         capacity: {total: $total, busy: ([$busy, $total] | min)},
-        repository: {name: $name, actions_url: $url}, jobs: $jobs}' >"$file.new"
-    mv -f "$file.new" "$file"
+        repository: {name: $name, actions_url: $url}, jobs: $jobs}' >"$file.$$.new"
+    mv -f "$file.$$.new" "$file"
   done < <(groups)
 }
 
@@ -390,9 +398,14 @@ run() {
 
   # Nothing to download while off (a fresh laptop may not have gh signed in
   # yet): wait for the first switch to on, and retry quietly on failure.
-  until [[ "$(mode)" == on ]] && ensure_template; do
+  local download_failed=''
+  while true; do
     write_states
-    sleep 15
+    if [[ "$(mode)" == on ]]; then
+      ensure_template && break
+      download_failed=1
+    fi
+    sleep 5
   done
 
   trap 'release_idle; keep_awake 0; kill $(jobs -p) 2>/dev/null; exit 0' TERM INT
@@ -547,6 +560,8 @@ control() {
       ;;
     *) fail 'usage: control pause|resume' ;;
   esac
+  # The menu shows it at once, without waiting for the service's next look.
+  write_states || true
 }
 
 case "${1:-}" in
