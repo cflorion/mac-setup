@@ -3,16 +3,15 @@ defaults write com.apple.dock mineffect -string "genie"
 defaults write com.apple.dock dblclickbehavior -string "Zoom"
 defaults write com.apple.dock minimize-to-application -bool false
 # The Macs that stay at home (old, later retro, and gloss) always show the Dock,
-# on the right, small (22), magnified to the middle of the slider
-# (both sliders go from 16 to 128). The travel Mac hides it to save screen
-# space (Florion's choice, 2026-12-23).
+# on the right, at size 29 (the slider goes from 16 to 128; the size Florion set
+# by hand on gloss, 2026-12-28). The travel Mac hides it to save screen space
+# (Florion's choice, 2026-12-23). No Mac magnifies it (Florion, 2026-12-28).
+defaults write com.apple.dock magnification -bool false
 case "$(cat "$HOME/.config/mac-setup/name" 2>/dev/null || true)" in
   old | retro | gloss)
     defaults write com.apple.dock autohide -bool false
     defaults write com.apple.dock orientation -string "right"
-    defaults write com.apple.dock tilesize -int 22
-    defaults write com.apple.dock magnification -bool true
-    defaults write com.apple.dock largesize -int 72
+    defaults write com.apple.dock tilesize -int 29
     ;;
   *)
     defaults write com.apple.dock autohide -bool true
@@ -22,7 +21,6 @@ case "$(cat "$HOME/.config/mac-setup/name" 2>/dev/null || true)" in
     defaults write com.apple.dock autohide-time-modifier -float 0
     defaults write com.apple.dock orientation -string "bottom"
     defaults write com.apple.dock tilesize -int 64
-    defaults write com.apple.dock magnification -bool false
     ;;
 esac
 defaults write com.apple.dock launchanim -bool false
