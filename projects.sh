@@ -40,7 +40,8 @@ CLONES=(
 TOOLS=(
   # Android SDK, Java and the two emulators (~16 GB): the payment terminals' tests,
   # and KissMail's APK on the Mac that publishes.
-  "-|kissmail|.local/share/kissmail/android/sdk/emulator|bash mail/android/install-tools.sh"
+  # The last emulator is made last: an install cut short is taken up again.
+  "-|kissmail|.local/share/kissmail/android/avd/kissmail-28.ini|bash mail/android/install-tools.sh"
   # Apple's container tool, which runs ioniontv's runners: its service, and the
   # Linux kernel it needs (30 MB), which cannot be installed without the service.
   "ioniontv-runners|ioniontv|Library/Application Support/com.apple.container/kernels/default.kernel-arm64|container system start --enable-kernel-install"
