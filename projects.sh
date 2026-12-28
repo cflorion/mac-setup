@@ -34,15 +34,18 @@ CLONES=(
 
 # Big tools a project needs on the Mac that holds a post ("-": every Mac):
 # post | folder in ~/code | what exists once installed (from ~) | installer,
-# run in the folder when that path is missing. Sizes are told in the comment.
+# run in the folder when that path is missing [| free disk space it needs, in GB].
+# Every Mac gets the tools of every project whose jobs any Mac may run
+# (Florion, 2026-12-28); sizes are told in the comment.
 TOOLS=(
-  # Android SDK, Java and the two emulators (~13 GB) that publish KissMail's APK.
-  "publishing|kissmail|.local/share/kissmail/android/sdk/emulator|bash mail/android/install-tools.sh"
+  # Android SDK, Java and the two emulators (~16 GB): the payment terminals' tests,
+  # and KissMail's APK on the Mac that publishes.
+  "-|kissmail|.local/share/kissmail/android/sdk/emulator|bash mail/android/install-tools.sh"
   # Apple's container tool, which runs ioniontv's runners: its service, and the
   # Linux kernel it needs (30 MB), which cannot be installed without the service.
   "ioniontv-runners|ioniontv|Library/Application Support/com.apple.container/kernels/default.kernel-arm64|container system start --enable-kernel-install"
-  # The macOS VM of KissMail's Mac journeys (~80-100 GB, about an hour to download).
-  "mac-journeys|kissmail|.local/share/kissmail/mac-journeys/tart/vms/kissmail-journeys|bash mail/apple/mac-journeys-vm.sh setup"
+  # The macOS VM of KissMail's Mac journeys (~90 GB, about an hour to download).
+  "-|kissmail|.local/share/kissmail/mac-journeys/tart/vms/kissmail-journeys|bash mail/apple/mac-journeys-vm.sh setup|200"
 )
 
 # Background jobs: post in posts.txt | folder in ~/code | LaunchAgent label |
@@ -90,9 +93,15 @@ if command -v fvm >/dev/null; then
 fi
 
 for tool in "${TOOLS[@]}"; do
-  IFS='|' read -r post dir done_path cmd <<<"$tool"
+  IFS='|' read -r post dir done_path cmd space <<<"$tool"
   [[ "$post" == - ]] || "$repo/posts.sh" holds "$post" || continue
   [[ -d "$code/$dir" && ! -e "$HOME/$done_path" ]] || continue
+  free=$(df -g "$HOME" | awk 'NR == 2 { print $4 }')
+  if ((free < ${space:-0})); then
+    manual "A big tool of $dir is not installed: $free GB free, it needs $space" \
+      "Free some space, then run: make projects"
+    continue
+  fi
   echo "  $dir: installing its tools ($cmd)"
   # In the terminal, not the log: an installer may show licences to accept.
   if ! ( cd "$code/$dir" && eval "$cmd" ); then

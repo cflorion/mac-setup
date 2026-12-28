@@ -11,6 +11,6 @@
 # admin:org: gh auth refresh -h github.com -s admin:org).
 # repo:OWNER/NAME serves one repository (personal repositories cannot share).
 # POST (optional): a job of posts.txt; only the Mac that holds it serves the group.
-# NEEDS (optional, POST or "-" before it): docker, android. A Mac without them
+# NEEDS (optional, POST or "-" before it): docker, android, mac-vm. A Mac without them
 # stays out of the group.
 # Every runner also has: self-hosted, macOS, ARM64, mac-desktop|mac-laptop.

@@ -9,8 +9,8 @@
 #   widgets       repo:me/widgets  2      widgets-mac,xcode
 #
 # Two optional columns: POST (only the Mac that holds it in posts.txt serves
-# the group, "-" for none) and NEEDS (docker, android: a Mac without them keeps
-# out of the group instead of failing its jobs).
+# the group, "-" for none) and NEEDS (docker, android, mac-vm: a Mac without them
+# keeps out of the group instead of failing its jobs).
 #
 # SCOPE is org:NAME (one runner serves every repository of the organisation)
 # or repo:OWNER/NAME (personal repositories cannot share runners). Every slot
@@ -111,6 +111,10 @@ lacks() {
         [[ -x /opt/homebrew/opt/openjdk@17/bin/java ]] || { printf 'Java 17'; return 0; }
         [[ -d "$HOME/Library/Android/sdk/platforms" ||
           -d "$HOME/.local/share/kissmail/android/sdk/platforms" ]] || printf 'Android SDK' ;;
+      mac-vm)
+        [[ -e "$HOME/.local/share/kissmail/mac-journeys/tart/vms/kissmail-journeys" ||
+          -e "$HOME/.agents/kissmail-mac-journeys/tart/vms/kissmail-journeys" ]] ||
+          printf 'machine virtuelle macOS' ;;
       *) printf '%s' "$need" ;;
     esac
   done

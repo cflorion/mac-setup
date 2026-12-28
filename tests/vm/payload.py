@@ -80,7 +80,7 @@ for entry in array(projects, "JOBS"):
     _, folder, label, command, _ = entry.split("|")
     creates.setdefault((folder, command), []).append(f"Library/LaunchAgents/{label}.plist")
 for entry in array(projects, "TOOLS"):
-    _, folder, path, command = entry.split("|")
+    _, folder, path, command = entry.split("|")[:4]
     creates.setdefault((folder, command), []).append(path)
 
 for (folder, command), paths in creates.items():

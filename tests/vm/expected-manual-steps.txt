@@ -21,4 +21,5 @@
 ^Auto-login \(Old\)
 ^Safari web app Google Chat
 ^SimCrashDismiss needs Accessibility
+^A big tool of kissmail is not installed
 ^Open OrbStack once
