@@ -162,7 +162,8 @@ cmd_pull() {
       [[ -e "$HOME/code/$proj/.git" ]] || continue
     fi
     # The install puts an example there first (runner-pool.sh): the vault's wins.
-    if [[ "$rel" == */runners.conf ]] && cmp -s "$out" "$repo/runners/runners.conf.example"; then
+    # Any version of it: a file with no group, only comments (mac-mat, 2026-12-28).
+    if [[ "$rel" == */runners.conf && -f "$out" ]] && ! grep -qE '^[[:space:]]*[^#[:space:]]' "$out"; then
       /bin/rm -f "$out"
     fi
     if [[ -e "$out" ]]; then
