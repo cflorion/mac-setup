@@ -108,9 +108,10 @@ cmd_push() {
   tmp="$(mktemp)"
   while read -r rel; do
     [[ -f "$HOME/$rel" ]] || continue
-    # A Mac only sends what its role gets: the laptop's runners.conf must not
-    # replace the desktop's.
+    # A Mac only sends what its role gets. The laptop reads the home Macs'
+    # runners.conf, and never replaces it.
     wanted_here "$rel" || continue
+    [[ "$rel" == .config/mac-setup/runners.conf && "$role" != desktop ]] && continue
     s="$(sha "$HOME/$rel")"
     [[ "$(indexed "$rel")" == "$s" ]] && continue
     mkdir -p "$vault/vault/$(dirname "$rel")"

@@ -8,6 +8,10 @@
 #   kissapps-mac  org:acme         1      acme-mac
 #   widgets       repo:me/widgets  2      widgets-mac,xcode
 #
+# Two optional columns: POST (only the Mac that holds it in posts.txt serves
+# the group, "-" for none) and NEEDS (docker, android: a Mac without them keeps
+# out of the group instead of failing its jobs).
+#
 # SCOPE is org:NAME (one runner serves every repository of the organisation)
 # or repo:OWNER/NAME (personal repositories cannot share runners). Every slot
 # registers a just-in-time runner, takes exactly one job, then registers a new
@@ -91,8 +95,47 @@ groups() {
   awk -v me="$(cat "$name_file" 2>/dev/null || true)" '
     /^[[:space:]]*(#|$)/ { next }
     FILENAME != ARGV[2] { holder[$1] = $2; next }
-    $5 == "" || holder[$5] == me { print $1, $2, $3, ($4 == "" ? "-" : $4) }
+    $5 == "" || $5 == "-" || holder[$5] == me { print $1, $2, $3, ($4 == "" ? "-" : $4) }
   ' "${POSTS_FILE:-$here/../posts.txt}" "$conf"
+}
+
+# Prints what this Mac lacks to run a group's jobs (6th column of its line),
+# nothing when it has everything.
+lacks() {
+  local need needs
+  needs=$(awk -v id="$1" '$1 == id { print $6 }' "$conf" 2>/dev/null || true)
+  for need in ${needs//,/ }; do
+    case "$need" in
+      docker) command -v docker >/dev/null || printf 'Docker (OrbStack)' ;;
+      android)
+        [[ -x /opt/homebrew/opt/openjdk@17/bin/java ]] || { printf 'Java 17'; return 0; }
+        [[ -d "$HOME/Library/Android/sdk/platforms" ||
+          -d "$HOME/.local/share/kissmail/android/sdk/platforms" ]] || printf 'Android SDK' ;;
+      *) printf '%s' "$need" ;;
+    esac
+  done
+}
+
+# Docker must answer before a runner that needs it registers. Started only
+# here, when this Mac is about to take jobs: a laptop does not run it for nothing.
+docker_ready() {
+  [[ ",$(awk -v id="$1" '$1 == id { print $6 }' "$conf")," == *,docker,* ]] || return 0
+  docker info >/dev/null 2>&1 && return 0
+  command -v orb >/dev/null && orb start >/dev/null 2>&1
+  docker info >/dev/null 2>&1
+}
+
+# What RunnerBar says about a group without a job; nothing when all is normal.
+note() {
+  local error=$1 first
+  case "$error" in
+    '') ;;
+    standby)
+      first=$("$here/../posts.sh" holder builds 2>/dev/null || true)
+      printf 'En renfort, quand mac-%s est occupé' "${first:-?}" ;;
+    'missing: '*) printf 'Il manque : %s' "${error#missing: }" ;;
+    *) printf 'GitHub refuse ce Mac (make runners-status)' ;;
+  esac
 }
 
 api_base() {
@@ -190,14 +233,27 @@ slot_loop() {
     for l in "${extra[@]}"; do args+=(-f "labels[]=$l"); done
   fi
 
+  local lacking
   while true; do
     if [[ "$(mode)" != on ]]; then
+      rm -f "$state/slots/$slot.error"
       sleep 10
+      continue
+    fi
+    lacking=$(lacks "$id")
+    if [[ -n "$lacking" ]]; then
+      printf 'missing: %s' "$lacking" >"$state/slots/$slot.error"
+      sleep 60
       continue
     fi
     if stand_by "$scope" "$labels"; then
       echo standby >"$state/slots/$slot.error"
       sleep 20
+      continue
+    fi
+    if ! docker_ready "$id"; then
+      printf 'missing: Docker (OrbStack)' >"$state/slots/$slot.error"
+      sleep 30
       continue
     fi
     name="${slot}-$(date +%s)"
@@ -247,31 +303,37 @@ hook() {
 
 # One RunnerBar state file per group, rewritten every few seconds.
 write_states() {
-  local id scope slots labels online busy status jobs slot n file
+  local id scope slots labels online busy status jobs slot n file error message
   while read -r id scope slots labels; do
     online=0
     busy=0
     jobs='[]'
+    error=''
     for ((n = 1; n <= slots; n++)); do
       slot="$(role)-${id}-${n}"
       [[ -f "$state/slots/$slot.runner" ]] && online=$((online + 1))
+      [[ -f "$state/slots/$slot.error" ]] && error=$(cat "$state/slots/$slot.error" 2>/dev/null || true)
       if [[ -f "$state/jobs/$slot.json" ]]; then
         busy=$((busy + 1))
         jobs=$(jq -c --slurpfile job "$state/jobs/$slot.json" '. + $job' <<<"$jobs")
       fi
     done
+    message=''
     if [[ "$(mode)" != on ]]; then
       status=paused
-    elif ((online == 0)); then
-      status=degraded
-    else
+      message='En pause'
+    elif ((online > 0)); then
       status=running
+    else
+      # Standing by for the first Mac is normal, not a fault.
+      [[ "$error" == standby ]] && status=running || status=degraded
+      message=$(note "$error")
     fi
     file="$state/runnerbar/$id.json"
     jq -n -c --arg status "$status" --arg updated "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       --argjson total "$slots" --argjson busy "$busy" --argjson jobs "$jobs" \
-      --arg name "${scope#*:}" --arg url "$(actions_url "$scope")" \
-      '{schema_version: 1, updated_at: $updated, service: {status: $status},
+      --arg message "$message" --arg name "${scope#*:}" --arg url "$(actions_url "$scope")" \
+      '{schema_version: 1, updated_at: $updated, service: ({status: $status} + if $message == "" then {} else {message: $message} end),
         capacity: {total: $total, busy: ([$busy, $total] | min)},
         repository: {name: $name, actions_url: $url}, jobs: $jobs}' >"$file.new"
     mv -f "$file.new" "$file"
