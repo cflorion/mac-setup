@@ -54,6 +54,8 @@ JOBS=(
   "boox|boox-linux|studio.kissapps.os-switch.palma|/usr/bin/python3 scripts/install-os-switch-mac.py|-"
   "boox|boox-linux|studio.kissapps.os-switch.tab|/usr/bin/python3 scripts/install-os-switch-mac.py|-"
   "ioniontv-runners|ioniontv|com.chezion.mac-runners|scripts/mac-runners.sh install|scripts/mac-runners.sh uninstall"
+  # Merges ready pull requests and schedules the 4 am install (ioniontv, decision 0331).
+  "ioniontv-runners|ioniontv|tv.ionion.livraison-auto|/usr/bin/python3 scripts/livraison-auto.py installer|/usr/bin/python3 scripts/livraison-auto.py desinstaller"
 )
 
 if gh auth status >/dev/null 2>&1; then
