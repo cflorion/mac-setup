@@ -39,7 +39,10 @@
 # `make role`). The laptop is turned on from RunnerBar or `make runners-on`.
 set -euo pipefail
 
-export PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+# OrbStack's own folder last: its docker command is in neither Homebrew's nor
+# /usr/local/bin on every Mac (gone from Gloss after OrbStack 2.3.2, 2026-12-28).
+readonly base_path="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:/Applications/OrbStack.app/Contents/MacOS/xbin"
+export PATH="$base_path"
 
 readonly label=io.github.cflorion.runner-pool
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -195,8 +198,6 @@ ensure_template() {
   rm -rf "$archive"
   [[ -x "$template.new/run.sh" ]] || return 1
   printf 'LANG=en_US.UTF-8\nLC_ALL=en_US.UTF-8\n' >"$template.new/.env"
-  printf '%s\n' "$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
-    >"$template.new/.path"
   mv "$template.new" "$template"
 }
 
@@ -206,6 +207,8 @@ slot_dir() {
     mkdir -p "$slots_dir"
     cp -cR "$template" "$dir" 2>/dev/null || cp -R "$template" "$dir"
   fi
+  # The PATH of the jobs, written each time: older slots get a change too.
+  printf '%s\n' "$HOME/.cargo/bin:$base_path" >"$dir/.path"
   printf '%s' "$dir"
 }
 
