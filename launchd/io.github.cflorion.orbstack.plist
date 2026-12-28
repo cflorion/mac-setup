@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>io.github.cflorion.orbstack</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Applications/OrbStack.app/Contents/MacOS/bin/orb</string>
+		<string>start</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<!-- `orb start` ends at once: launchd must not stop the engine it left behind. -->
+	<key>AbandonProcessGroup</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>__HOME__/Library/Logs/orbstack-start.log</string>
+	<key>StandardErrorPath</key>
+	<string>__HOME__/Library/Logs/orbstack-start.log</string>
+</dict>
+</plist>

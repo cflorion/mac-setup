@@ -15,8 +15,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # one fails and lists the failures at the end. The App Store
 # apps are only checked, last: make mas needs a manual sign-in and downloads
 # Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects agents skhd macos cleanshot raycast wezterm eye-break msga runnerbar ditherbuster runners runners-watch cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
-UPDATE_STEPS := retired brew node link secrets projects agents skhd macos cleanshot eye-break ditherbuster runners-watch automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects orbstack agents skhd macos cleanshot raycast wezterm eye-break msga runnerbar ditherbuster runners runners-watch cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
+UPDATE_STEPS := retired brew node link secrets projects orbstack agents skhd macos cleanshot eye-break ditherbuster runners-watch automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
 
 # The tracker visits run on Glossy only, by name, not role (Florion's choice,
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
@@ -26,11 +26,15 @@ TRACKERS_MAC := gloss
 # crash dialogs there and is removed elsewhere.
 SIM_CRASH_DISMISS_MACS := old retro gloss
 
+# OrbStack shows nothing at all here (Florion, 2026-12-28); elsewhere the app starts
+# at login as usual.
+ORBSTACK_HIDDEN_MACS := gloss
+
 # EyeBreak (eye breaks) belongs on Mat only and is removed elsewhere (Florion's
 # choice, 2026-12-22).
 EYE_BREAK_MAC := mat
 
-.PHONY: vm-setup vm-test vm-again all install update sync drift leave projects secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast cleanshot sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
+.PHONY: vm-setup vm-test vm-again all install update sync drift leave projects orbstack secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast cleanshot sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
 	runnerbar ditherbuster runners runners-on runners-off runners-status runners-watch runners-watch-show cleanup cleanup-report cleanup-apply cleanup-auto automations \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-icloud macos-dns macos-e-ink
 
@@ -98,6 +102,11 @@ secrets-key:
 projects:
 	@echo "==> Projects and their background jobs..."
 	@bash ./projects.sh
+
+# OrbStack comes back after a restart: the engine alone, invisible, on
+# ORBSTACK_HIDDEN_MACS; the app elsewhere
+orbstack:
+	@./orbstack.sh $(if $(filter $(ORBSTACK_HIDDEN_MACS),$(shell ./machine-name.sh get)),hidden,app)
 
 # Before erasing this Mac: saves unpushed work of private repos on GitHub,
 # then says "Tu peux effacer ce Mac" or lists what exists only here.

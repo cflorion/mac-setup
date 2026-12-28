@@ -98,12 +98,6 @@ for tool in "${TOOLS[@]}"; do
   fi
 done
 
-# OrbStack runs the Linux builds and the containers: it must come back after a restart.
-if command -v orb >/dev/null && [[ "$(orb config get app.start_at_login 2>/dev/null)" != true ]]; then
-  orb config set app.start_at_login true >/dev/null 2>&1 ||
-    manual "Open OrbStack once, then run: make projects (it starts OrbStack at login)"
-fi
-
 for job in "${JOBS[@]}"; do
   IFS='|' read -r post dir label cmd undo <<<"$job"
   plist="$HOME/Library/LaunchAgents/$label.plist"
