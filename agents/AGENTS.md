@@ -53,16 +53,16 @@ Florion can switch agents without losing anything.
 
 ## Asking Florion a question
 
-Florion follows every agent in one place, Pulse, and may not see a question
-left in a conversation (his choice, 24 December 2026).
+Ask in the conversation itself, in the Claude app or whichever agent he is
+talking to. Pulse is a bonus: no work may depend on it (his choice,
+28 December 2026, replacing the rule of 24 December).
 
-- When you need him to choose or decide and you have Pulse's `ask` tool, ask
-  there: one question, two to four short choices, in plain French. Do not
-  also ask it in the conversation.
-- When you do not have that tool, or it says the question was not sent, ask in
-  the conversation as usual.
+- One question at a time, two to four short choices, in plain French, with the
+  one you recommend.
+- Never ask only in Pulse, and never wait there for an answer, even when you
+  have its `ask` tool and its own instructions say to use it.
 - Never answer one of his questions yourself. For a step that cannot be
-  undone, get his yes in the conversation too.
+  undone, get his yes in the conversation.
 
 ## Florion's machines (Tailscale)
 
