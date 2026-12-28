@@ -22,9 +22,9 @@ UPDATE_STEPS := retired brew node link secrets projects agents skhd macos cleans
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
 TRACKERS_MAC := gloss
 
-# CI jobs boot iOS simulators all day on the M1 Max only: SimCrashDismiss closes their
+# CI jobs boot iOS simulators all day on the home Macs: SimCrashDismiss closes their
 # crash dialogs there and is removed elsewhere.
-SIM_CRASH_DISMISS_MACS := old retro
+SIM_CRASH_DISMISS_MACS := old retro gloss
 
 # EyeBreak (eye breaks) belongs on Mat only and is removed elsewhere (Florion's
 # choice, 2026-12-22).

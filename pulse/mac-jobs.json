@@ -16,7 +16,7 @@
    "what": "Ouvre les sites une fois par jour dans Safari, en arrière-plan."},
   {"label": "com.user.somneo-sleep-sync", "name": "Synchro du réveil Somneo", "post": "somneo",
    "what": "Garde le réveil à l'heure."},
-  {"label": "io.github.cflorion.sim-crash-dismiss", "name": "Ferme les alertes des simulateurs", "where": "Retro",
+  {"label": "io.github.cflorion.sim-crash-dismiss", "name": "Ferme les alertes des simulateurs", "where": "Gloss et Retro",
    "what": "Ferme les fenêtres de plantage des simulateurs iOS, pas celles des vraies apps."},
   {"label": "io.github.cflorion.screen-off-after-sharing", "name": "Éteint l'écran après un partage", "where": "Retro",
    "schedule": "en permanence",
