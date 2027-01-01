@@ -1,17 +1,27 @@
 #!/usr/bin/env bash
-# Turns the Caps Lock state off. Also run by Karabiner on every CapsLock tap
-# (see karabiner.json), so it must stay fast: the Swift source is compiled once
-# into a cached binary, rebuilt when the source changes.
+# Turns the Caps Lock state off (see keyboard/caps-off.swift). Also run by
+# Karabiner on every CapsLock tap and, with --watch, by the LaunchAgent
+# io.github.cflorion.caps-off, so it must stay fast: the Swift source is
+# compiled once into a cached binary, rebuilt when the source changes.
+#   caps-off [--watch]   caps-off --build (compile only, used by make)
 set -euo pipefail
 
-repo="$(cd "$(dirname "$0")/../.." && pwd -P)"
+# ~/.local/bin is a link to dotfiles/bin: resolve it before going up, else
+# "~/.local/bin/../.." is ~ and the source is not found.
+here="$(cd "$(dirname "$0")" && pwd -P)"
+repo="${here%/dotfiles/bin}"
 src="$repo/keyboard/caps-off.swift"
 bin="$HOME/.local/share/mac-setup/caps-off"
 
 if [[ ! -x "$bin" || "$src" -nt "$bin" ]]; then
   mkdir -p "$(dirname "$bin")"
   tmp="$(mktemp "$bin.XXXXXX")"
-  /usr/bin/swiftc -O -o "$tmp" "$src"
+  if ! /usr/bin/swiftc -O -o "$tmp" "$src"; then
+    rm -f "$tmp"
+    echo "caps-off: could not compile $src" >&2
+    exit 1
+  fi
   mv -f "$tmp" "$bin"
 fi
-exec "$bin"
+[[ "${1:-}" == "--build" ]] && exit 0
+exec "$bin" "$@"

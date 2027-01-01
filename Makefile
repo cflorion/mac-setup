@@ -15,8 +15,8 @@ ROLE ?= $(shell cat "$(ROLE_FILE)" 2>/dev/null || echo laptop)
 # one fails and lists the failures at the end. The App Store
 # apps are only checked, last: make mas needs a manual sign-in and downloads
 # Xcode (several GB).
-INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link secrets projects orbstack agents skhd macos cleanshot raycast wezterm eye-break msga runnerbar ditherbuster runners runners-watch cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
-UPDATE_STEPS := retired brew node link secrets projects orbstack agents skhd macos cleanshot eye-break ditherbuster runners-watch automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
+INSTALL_STEPS := retired machine-name brew always-on open-pdf-studio node npm-global link caps-off secrets projects orbstack agents skhd macos cleanshot raycast wezterm eye-break msga runnerbar ditherbuster runners runners-watch cleanup automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
+UPDATE_STEPS := retired brew node link caps-off secrets projects orbstack agents skhd macos cleanshot eye-break ditherbuster runners-watch automations safari-webapps claude-mods trackers sim-crash-dismiss somneo-sleep-sync
 
 # The tracker visits run on Glossy only, by name, not role (Florion's choice,
 # 2026-12-14): `make trackers` installs the agent there and removes it elsewhere.
@@ -31,7 +31,7 @@ SIM_CRASH_DISMISS_MACS := old retro gloss
 EYE_BREAK_MAC := mat
 
 .PHONY: vm-setup vm-test vm-again all install update sync drift leave projects orbstack secrets secrets-push secrets-identities secrets-signing secrets-key name machine-name always-on mas-check role posts move retired link agents brew open-pdf-studio npm-global mas macos node raycast cleanshot sim-crash-dismiss backup restore-ssh secrets-export secrets-import skhd wezterm trackers eye-break msga somneo-sleep-sync somneo-install safari-webapps claude-mods \
-	runnerbar ditherbuster runners runners-on runners-off runners-status runners-watch runners-watch-show cleanup cleanup-report cleanup-apply cleanup-auto automations \
+	runnerbar ditherbuster runners runners-on runners-off runners-status runners-watch runners-watch-show cleanup cleanup-report cleanup-apply cleanup-auto automations caps-off \
 	macos-finder macos-dock macos-keyboard macos-trackpad macos-mission-control macos-desktop macos-control-center macos-pointer macos-safari macos-crash-reporter macos-icloud macos-dns macos-e-ink
 
 all: install
@@ -458,6 +458,18 @@ automations:
 	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.automations.plist 2>/dev/null || true
 	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.automations.plist
 	@echo "  Page: ~/.local/state/automations/index.html (open it with: automations)"
+
+# Caps Lock is never wanted (the key is Hyper/Escape through Karabiner), but the
+# lock still comes on when Karabiner is not grabbing the keyboard (FileVault or
+# login screen, Karabiner restart, remote screen). Build caps-off and keep its
+# watcher running: it turns the lock off within a second, log ~/Library/Logs/caps-off.log.
+caps-off:
+	@echo "==> Installing the Caps Lock watcher..."
+	@$(DOTFILES_DIR)/bin/caps-off --build
+	@mkdir -p $(HOME)/Library/LaunchAgents
+	@sed "s|__HOME__|$(HOME)|g" launchd/io.github.cflorion.caps-off.plist > $(HOME)/Library/LaunchAgents/io.github.cflorion.caps-off.plist
+	@launchctl bootout gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.caps-off.plist 2>/dev/null || true
+	@launchctl bootstrap gui/$$(id -u) $(HOME)/Library/LaunchAgents/io.github.cflorion.caps-off.plist
 
 # Build the EyeBreak menu-bar app (20-20-20 eye breaks) into ~/Applications
 # and start it at login. Needs only the Xcode Command Line Tools (swiftc).
